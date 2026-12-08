@@ -1,4 +1,4 @@
-const CACHE_NAME = 'punch-clock-verify-v1';
+const CACHE_NAME = 'punch-clock-20261208-193002';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,13 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        STATIC_ASSETS.map((asset) =>
+          cache.add(new Request(asset, { cache: 'reload' }))
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -32,10 +38,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  // 僅快取同來源的 GET 靜態檔案；API 請求（POST 或跨網域）絕不快取、不離線排隊
+  // 僅快取同來源、無查詢參數的 GET 靜態檔案；API 請求與含參數網址絕不快取、不離線排隊
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.search) return;
 
   event.respondWith(
     fetch(req)
