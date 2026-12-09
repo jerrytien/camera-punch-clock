@@ -1,435 +1,1370 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY_API_URL = 'punch_stage1_api_url';
+  // 僅放正式環境 API 網址；測試環境網址絕不出現在公開程式碼中（僅於隱藏測試模式由管理者本機貼上）
+  var PROD_API_URL =
+    'https://script.google.com/macros/s/AKfycbzQM6N6pZcUcfr30OunDp91jIEX2QkRdi0FFn0aAhY1cB7JmqUlVTDYPr4zD6yTde2v/exec';
 
-  const elEnvMode = document.getElementById('env-mode');
-  const elEnvHttps = document.getElementById('env-https');
-  const elEnvScanner = document.getElementById('env-scanner');
+  var TEST_API_URL_KEY = 'punch_clock_test_api_url';
+  var TOKEN_KEY_PREFIX = 'punch_clock_token_';
+  var IDB_NAME = 'punch_clock_db';
+  var IDB_STORE = 'tokens';
+  var APPS_SCRIPT_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
-  const elStatusQr = document.getElementById('status-qr');
-  const elStatusGeo = document.getElementById('status-geo');
-  const elStatusApi = document.getElementById('status-api');
+  var elScreen = document.getElementById('app-screen');
+  var elTestBanner = document.getElementById('test-banner');
+  var btnExitTest = document.getElementById('btn-exit-test');
+  var elModalBackdrop = document.getElementById('modal-backdrop');
+  var elModalTitle = document.getElementById('modal-title');
+  var elModalBody = document.getElementById('modal-body');
+  var elModalActions = document.getElementById('modal-actions');
 
-  const btnScanStart = document.getElementById('btn-scan-start');
-  const btnScanStop = document.getElementById('btn-scan-stop');
-  const videoWrap = document.getElementById('video-wrap');
-  const video = document.getElementById('video');
-  const resultQr = document.getElementById('result-qr');
+  var state = {
+    entryMode: document.body.getAttribute('data-entry') === 'url' ? 'url' : 'app',
+    statusData: null,
+    pendingQr: null,
+    reapplyMode: false,
+    roster: [],
+    selectedStaffId: null,
+    lastRetryFn: null,
+    autoReturnTimer: null,
+    mediaStream: null,
+    scanTimer: null,
+    isScanning: false,
+    barcodeDetector: null,
+    useNativeDetector: false,
+    offscreenCanvas: null,
+    offscreenCtx: null
+  };
 
-  const btnGeo = document.getElementById('btn-geo');
-  const resultGeo = document.getElementById('result-geo');
-
-  const inputApiUrl = document.getElementById('api-url');
-  const btnApi = document.getElementById('btn-api');
-  const resultApi = document.getElementById('result-api');
-
-  let mediaStream = null;
-  let scanTimer = null;
-  let barcodeDetector = null;
-  let useNativeDetector = false;
-  let offscreenCanvas = null;
-  let offscreenCtx = null;
-  let isScanning = false;
-
-  function setBadge(el, type, text) {
-    el.className = 'badge ' + type;
-    el.textContent = text;
+  // ===== 環境與測試模式管理 =====
+  function getTestApiUrl() {
+    try {
+      var val = window.localStorage.getItem(TEST_API_URL_KEY) || '';
+      return APPS_SCRIPT_URL_RE.test(val) ? val : '';
+    } catch (_) {
+      return '';
+    }
   }
 
-  function showResult(el, type, title, detailLines) {
-    el.className = 'result show ' + type;
-    el.textContent = '';
+  function isTestMode() {
+    return !!getTestApiUrl();
+  }
 
-    const titleDiv = document.createElement('div');
-    titleDiv.className = 'result-title';
-    titleDiv.textContent = title;
-    el.appendChild(titleDiv);
+  function getActiveEnvName() {
+    return isTestMode() ? 'test' : 'prod';
+  }
 
-    detailLines.forEach((line) => {
-      const p = document.createElement('div');
-      if (line.mono) p.className = 'mono';
-      p.textContent = line.text;
-      el.appendChild(p);
+  function getActiveApiUrl() {
+    return getTestApiUrl() || PROD_API_URL;
+  }
+
+  function syncTestBanner() {
+    if (isTestMode()) {
+      elTestBanner.classList.remove('hidden');
+    } else {
+      elTestBanner.classList.add('hidden');
+    }
+  }
+
+  btnExitTest.addEventListener('click', function () {
+    // 切回正式環境只移除測試網址設定，絕不刪除正式或測試的通行碼
+    try {
+      window.localStorage.removeItem(TEST_API_URL_KEY);
+    } catch (_) {}
+    syncTestBanner();
+    state.statusData = null;
+    state.pendingQr = null;
+    state.reapplyMode = false;
+    enterP1();
+  });
+
+  // ===== 通行碼雙重儲存（localStorage + IndexedDB，正式與測試分開存放） =====
+  function openTokenDb() {
+    return new Promise(function (resolve) {
+      if (!('indexedDB' in window)) {
+        resolve(null);
+        return;
+      }
+      try {
+        var req = window.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = function (ev) {
+          var db = ev.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = function (ev) {
+          resolve(ev.target.result);
+        };
+        req.onerror = function () {
+          resolve(null);
+        };
+      } catch (_) {
+        resolve(null);
+      }
     });
   }
 
-  function isStandaloneMode() {
-    return (
-      window.navigator.standalone === true ||
-      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+  function idbGetToken(envName) {
+    return openTokenDb().then(function (db) {
+      if (!db) return '';
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, 'readonly');
+          var req = tx.objectStore(IDB_STORE).get(envName);
+          req.onsuccess = function () {
+            resolve(typeof req.result === 'string' ? req.result : '');
+          };
+          req.onerror = function () {
+            resolve('');
+          };
+        } catch (_) {
+          resolve('');
+        }
+      });
+    });
+  }
+
+  function idbSaveToken(envName, token) {
+    return openTokenDb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(token, envName);
+          tx.oncomplete = function () {
+            resolve();
+          };
+          tx.onerror = function () {
+            resolve();
+          };
+        } catch (_) {
+          resolve();
+        }
+      });
+    });
+  }
+
+  async function getStoredToken() {
+    var envName = getActiveEnvName();
+    var lsKey = TOKEN_KEY_PREFIX + envName;
+    try {
+      var fromLs = window.localStorage.getItem(lsKey) || '';
+      if (fromLs) return fromLs;
+    } catch (_) {}
+
+    var fromIdb = await idbGetToken(envName);
+    if (fromIdb) {
+      try {
+        window.localStorage.setItem(lsKey, fromIdb);
+      } catch (_) {}
+      return fromIdb;
+    }
+    return '';
+  }
+
+  async function saveStoredToken(token) {
+    var envName = getActiveEnvName();
+    var lsKey = TOKEN_KEY_PREFIX + envName;
+    try {
+      window.localStorage.setItem(lsKey, token);
+    } catch (_) {}
+    await idbSaveToken(envName, token);
+
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      try {
+        await navigator.storage.persist();
+      } catch (_) {}
+    }
+  }
+
+  // ===== 工具函式 =====
+  function setTheme(theme) {
+    document.body.className = theme ? 'theme-' + theme : '';
+    elScreen.className = 'screen' + (theme ? ' ' + theme : '');
+  }
+
+  function clearTimersAndCamera() {
+    if (state.autoReturnTimer) {
+      window.clearTimeout(state.autoReturnTimer);
+      state.autoReturnTimer = null;
+    }
+    stopCamera();
+  }
+
+  function vibrate(pattern) {
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (_) {}
+  }
+
+  function isIOSDevice() {
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua);
+  }
+
+  function getSimplifiedDeviceDesc() {
+    var ua = navigator.userAgent || '';
+    var device = '手機';
+    if (/iPhone/i.test(ua)) device = 'iPhone';
+    else if (/iPad/i.test(ua)) device = 'iPad';
+    else if (/Android/i.test(ua)) device = 'Android';
+    else if (/Macintosh|Mac OS/i.test(ua)) device = 'Mac';
+    else if (/Windows/i.test(ua)) device = 'Windows';
+
+    var browser = '瀏覽器';
+    if (/Line\//i.test(ua)) browser = 'LINE';
+    else if (/CriOS|Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
+    else if (/EdgA|EdgiOS|Edg\//i.test(ua)) browser = 'Edge';
+    else if (/FxiOS|Firefox/i.test(ua)) browser = 'Firefox';
+    else if (/Safari/i.test(ua)) browser = 'Safari';
+
+    return device + ' · ' + browser;
+  }
+
+  function formatDisplayDate(dateStr, weekday) {
+    var m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) {
+      var now = new Date();
+      var days = ['日', '一', '二', '三', '四', '五', '六'];
+      return now.getMonth() + 1 + '/' + now.getDate() + '（' + days[now.getDay()] + '）';
+    }
+    return parseInt(m[2], 10) + '/' + parseInt(m[3], 10) + (weekday ? '（' + weekday + '）' : '');
+  }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === 'className') node.className = attrs[k];
+        else if (k === 'text') node.textContent = attrs[k];
+        else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') {
+          node.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
+        } else if (attrs[k] !== null && attrs[k] !== undefined) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      });
+    }
+    if (Array.isArray(children)) {
+      children.forEach(function (child) {
+        if (child === null || child === undefined) return;
+        if (typeof child === 'string') node.appendChild(document.createTextNode(child));
+        else node.appendChild(child);
+      });
+    }
+    return node;
+  }
+
+  function showModal(title, bodyText, buttons) {
+    elModalTitle.textContent = title;
+    elModalBody.textContent = bodyText;
+    elModalActions.textContent = '';
+    buttons.forEach(function (cfg) {
+      var b = el('button', {
+        className: 'btn ' + (cfg.style || 'pri'),
+        type: 'button',
+        text: cfg.label,
+        onClick: function () {
+          closeModal();
+          if (cfg.onClick) cfg.onClick();
+        }
+      });
+      elModalActions.appendChild(b);
+    });
+    elModalBackdrop.classList.remove('hidden');
+  }
+
+  function closeModal() {
+    elModalBackdrop.classList.add('hidden');
+  }
+
+  function showMyCardPlaceholder() {
+    showModal(
+      '我的打卡卡片',
+      '「我的打卡卡片」（P8）將於第 6 階段開放。目前第 4 階段提供打卡與綁定功能。',
+      [{ label: '知道了', style: 'pri' }]
     );
   }
 
-  async function initEnvironment() {
-    if (isStandaloneMode()) {
-      setBadge(elEnvMode, 'ok', '已從主畫面開啟');
-    } else {
-      setBadge(elEnvMode, 'warn', '一般瀏覽器（iPhone 請從主畫面開啟）');
+  // ===== API 呼叫（絕不快取、不印出請求內容） =====
+  async function callApi(payload) {
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
+      return { ok: false, code: 'NETWORK', message: '沒有網路，打卡沒有送出' };
     }
-
-    const isSecure =
-      window.isSecureContext ||
-      window.location.protocol === 'https:' ||
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1';
-    if (isSecure) {
-      setBadge(elEnvHttps, 'ok', '正常（HTTPS）');
-    } else {
-      setBadge(elEnvHttps, 'bad', '非 HTTPS（相機與定位將無法使用）');
+    try {
+      var res = await fetch(getActiveApiUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      });
+      if (!res.ok) {
+        return { ok: false, code: 'NETWORK', message: '沒有網路，打卡沒有送出' };
+      }
+      var text = await res.text();
+      return JSON.parse(text);
+    } catch (_) {
+      return { ok: false, code: 'NETWORK', message: '沒有網路，打卡沒有送出' };
     }
+  }
 
+  // ===== 定位（只在掃到 QR Code 後呼叫一次，絕不保存或顯示經緯度） =====
+  function getLocationOnce() {
+    return new Promise(function (resolve) {
+      if (!('geolocation' in navigator)) {
+        resolve({ ok: false, code: 'NO_LOCATION_PERMISSION' });
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          if (
+            !pos ||
+            !pos.coords ||
+            typeof pos.coords.latitude !== 'number' ||
+            typeof pos.coords.longitude !== 'number'
+          ) {
+            resolve({ ok: false, code: 'LOW_ACCURACY' });
+            return;
+          }
+          resolve({
+            ok: true,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          });
+        },
+        function (err) {
+          if (err && err.code === 1) {
+            resolve({ ok: false, code: 'NO_LOCATION_PERMISSION' });
+          } else {
+            resolve({ ok: false, code: 'LOW_ACCURACY' });
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0
+        }
+      );
+    });
+  }
+
+  // ===== 解析 QR Code 內容（https://<網站>/s?site=...&v=...&k=...） =====
+  function parseQrUrl(rawText) {
+    try {
+      var u = new URL(String(rawText || '').trim());
+      var site = (u.searchParams.get('site') || '').trim();
+      var v = (u.searchParams.get('v') || '').trim();
+      var k = (u.searchParams.get('k') || '').trim();
+      if (site && v && k) {
+        return { site: site, v: v, k: k };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // ===== 相機與 QR 掃描引擎（BarcodeDetector 優先，不支援改用本地 jsQR） =====
+  async function initBarcodeDetector() {
     if ('BarcodeDetector' in window) {
       try {
-        const formats = await window.BarcodeDetector.getSupportedFormats();
+        var formats = await window.BarcodeDetector.getSupportedFormats();
         if (Array.isArray(formats) && formats.includes('qr_code')) {
-          barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
-          useNativeDetector = true;
+          state.barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          state.useNativeDetector = true;
+          return;
         }
-      } catch (_) {
-        barcodeDetector = null;
-        useNativeDetector = false;
-      }
+      } catch (_) {}
     }
-
-    if (useNativeDetector) {
-      setBadge(elEnvScanner, 'ok', '內建 BarcodeDetector');
-    } else if (typeof window.jsQR === 'function') {
-      setBadge(elEnvScanner, 'ok', '本地 jsQR');
-    } else {
-      setBadge(elEnvScanner, 'bad', '無法載入掃描引擎');
-    }
-
-    try {
-      const savedUrl = window.localStorage.getItem(STORAGE_KEY_API_URL);
-      if (savedUrl) {
-        inputApiUrl.value = savedUrl;
-      }
-    } catch (_) {
-      // 忽略瀏覽器儲存限制
-    }
-
-    if ('serviceWorker' in navigator && isSecure) {
-      navigator.serviceWorker
-        .register('./sw.js', { updateViaCache: 'none' })
-        .catch(function () {});
-    }
+    state.barcodeDetector = null;
+    state.useNativeDetector = false;
   }
 
-  // ===== 測試 1：相機掃描 QR Code =====
   function stopCamera() {
-    isScanning = false;
-    if (scanTimer) {
-      window.clearTimeout(scanTimer);
-      scanTimer = null;
+    state.isScanning = false;
+    if (state.scanTimer) {
+      window.clearTimeout(state.scanTimer);
+      state.scanTimer = null;
     }
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((track) => track.stop());
-      mediaStream = null;
+    if (state.mediaStream) {
+      state.mediaStream.getTracks().forEach(function (t) {
+        t.stop();
+      });
+      state.mediaStream = null;
     }
-    video.srcObject = null;
-    videoWrap.classList.remove('active');
-    btnScanStart.style.display = 'block';
-    btnScanStop.style.display = 'none';
   }
 
-  function decodeWithJsQR() {
+  function decodeFrameWithJsQR(videoEl) {
     if (typeof window.jsQR !== 'function') return null;
-    if (!video.videoWidth || !video.videoHeight) return null;
-
-    const maxDim = 640;
-    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
-    const width = Math.max(1, Math.floor(video.videoWidth * scale));
-    const height = Math.max(1, Math.floor(video.videoHeight * scale));
-
-    if (!offscreenCanvas) {
-      offscreenCanvas = document.createElement('canvas');
-      offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+    if (!videoEl.videoWidth || !videoEl.videoHeight) return null;
+    var maxDim = 640;
+    var scale = Math.min(1, maxDim / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+    var w = Math.max(1, Math.floor(videoEl.videoWidth * scale));
+    var h = Math.max(1, Math.floor(videoEl.videoHeight * scale));
+    if (!state.offscreenCanvas) {
+      state.offscreenCanvas = document.createElement('canvas');
+      state.offscreenCtx = state.offscreenCanvas.getContext('2d', { willReadFrequently: true });
     }
-    if (offscreenCanvas.width !== width || offscreenCanvas.height !== height) {
-      offscreenCanvas.width = width;
-      offscreenCanvas.height = height;
+    if (state.offscreenCanvas.width !== w || state.offscreenCanvas.height !== h) {
+      state.offscreenCanvas.width = w;
+      state.offscreenCanvas.height = h;
     }
-
-    offscreenCtx.drawImage(video, 0, 0, width, height);
-    const imageData = offscreenCtx.getImageData(0, 0, width, height);
-    const code = window.jsQR(imageData.data, width, height, {
-      inversionAttempts: 'dontInvert'
-    });
+    state.offscreenCtx.drawImage(videoEl, 0, 0, w, h);
+    var img = state.offscreenCtx.getImageData(0, 0, w, h);
+    var code = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
     return code ? code.data : null;
   }
 
-  async function scanLoop() {
-    if (!isScanning) return;
-
-    try {
-      let decoded = null;
-      if (video.readyState >= 2 && video.videoWidth > 0) {
-        if (useNativeDetector && barcodeDetector) {
-          try {
-            const results = await barcodeDetector.detect(video);
-            if (results && results.length > 0 && results[0].rawValue) {
-              decoded = results[0].rawValue;
-            }
-          } catch (_) {
-            // 若瀏覽器內建偵測發生例外，自動切換為本地 jsQR
-            useNativeDetector = false;
-            setBadge(elEnvScanner, 'ok', '本地 jsQR（自動切換）');
-            decoded = decodeWithJsQR();
-          }
-        } else {
-          decoded = decodeWithJsQR();
-        }
-      }
-
-      if (decoded) {
-        const engineName = useNativeDetector ? 'BarcodeDetector' : 'jsQR';
-        stopCamera();
-        setBadge(elStatusQr, 'ok', '通過');
-        showResult(resultQr, 'ok', '✓ 成功掃描 QR Code', [
-          { text: '使用引擎：' + engineName },
-          { text: '掃描內容：' + decoded, mono: true }
-        ]);
-        return;
-      }
-    } catch (_) {
-      // 忽略單一影格解碼失敗，繼續掃描下一影格
-    }
-
-    scanTimer = window.setTimeout(scanLoop, 150);
-  }
-
-  async function startCamera() {
+  function startCameraInto(videoEl, onDecoded, onError) {
+    stopCamera();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setBadge(elStatusQr, 'bad', '失敗');
-      showResult(resultQr, 'bad', '✕ 無法啟動相機', [
-        { text: '此瀏覽器不支援相機存取，或網頁不是透過 HTTPS 開啟。' }
-      ]);
+      onError('unsupported');
       return;
     }
 
-    stopCamera();
-    setBadge(elStatusQr, 'warn', '掃描中');
-    resultQr.className = 'result';
-
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
+    navigator.mediaDevices
+      .getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
           width: { ideal: 1280 },
           height: { ideal: 720 }
         },
         audio: false
+      })
+      .then(function (stream) {
+        state.mediaStream = stream;
+        videoEl.srcObject = stream;
+        videoEl.setAttribute('playsinline', '');
+        videoEl.setAttribute('webkit-playsinline', '');
+        videoEl.muted = true;
+        return videoEl.play();
+      })
+      .then(function () {
+        state.isScanning = true;
+        var loop = async function () {
+          if (!state.isScanning) return;
+          try {
+            var decoded = null;
+            if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+              if (state.useNativeDetector && state.barcodeDetector) {
+                try {
+                  var res = await state.barcodeDetector.detect(videoEl);
+                  if (res && res.length > 0 && res[0].rawValue) {
+                    decoded = res[0].rawValue;
+                  }
+                } catch (_) {
+                  state.useNativeDetector = false;
+                  decoded = decodeFrameWithJsQR(videoEl);
+                }
+              } else {
+                decoded = decodeFrameWithJsQR(videoEl);
+              }
+            }
+            if (decoded) {
+              stopCamera();
+              onDecoded(decoded);
+              return;
+            }
+          } catch (_) {}
+          state.scanTimer = window.setTimeout(loop, 150);
+        };
+        loop();
+      })
+      .catch(function (err) {
+        stopCamera();
+        onError(err && err.name ? err.name : 'denied');
       });
+  }
 
-      video.srcObject = mediaStream;
-      video.setAttribute('playsinline', '');
-      video.setAttribute('webkit-playsinline', '');
-      video.muted = true;
-      await video.play();
+  // ===== 畫面：載入中 =====
+  function renderLoading(message) {
+    clearTimersAndCamera();
+    setTheme('');
+    elScreen.textContent = '';
+    elScreen.appendChild(el('div', { className: 'spinner' }));
+    elScreen.appendChild(el('div', { className: 'title-md', text: message || '處理中…' }));
+  }
 
-      videoWrap.classList.add('active');
-      btnScanStart.style.display = 'none';
-      btnScanStop.style.display = 'block';
-      isScanning = true;
-      scanLoop();
-    } catch (err) {
-      stopCamera();
-      setBadge(elStatusQr, 'bad', '失敗');
-      const name = err && err.name ? err.name : '';
-      let hint = '請確認已允許網站使用相機權限，並重新點擊按鈕。';
-      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-        hint = '相機權限被拒絕。請到手機設定開啟瀏覽器或主畫面 App 的相機權限後再試一次。';
-      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-        hint = '找不到可用的後鏡頭。';
+  // ===== 畫面：P1 掃描（含 P7 紫色更換提醒） =====
+  async function enterP1() {
+    clearTimersAndCamera();
+    setTheme('');
+    syncTestBanner();
+
+    // 查詢最新狀態（若有通行碼）
+    var token = await getStoredToken();
+    if (token) {
+      var st = await callApi({ action: 'status', token: token });
+      if (st && st.ok) {
+        state.statusData = st;
+        if (st.deviceStatus === 'DEVICE_DISABLED' && !state.reapplyMode) {
+          renderP3({ code: 'DEVICE_DISABLED' });
+          return;
+        }
+      } else if (st && st.code === 'STAFF_INACTIVE') {
+        renderP3({ code: 'STAFF_INACTIVE', message: st.message });
+        return;
       }
-      showResult(resultQr, 'bad', '✕ 無法啟動相機', [
-        { text: hint },
-        { text: '錯誤類型：' + (name || '未知錯誤'), mono: true }
-      ]);
+    } else {
+      state.statusData = null;
+    }
+
+    renderP1Screen();
+  }
+
+  function renderP1Screen() {
+    clearTimersAndCamera();
+    setTheme('');
+    elScreen.textContent = '';
+
+    var st = state.statusData;
+    var hasSwap = !!(st && st.bound && st.pendingSwap);
+
+    // P7 舊手機收到更換提醒（不可關閉）
+    if (hasSwap) {
+      elScreen.appendChild(
+        el('div', { className: 'swap-banner' }, [
+          el('b', { text: '有人申請把你的打卡改到另一支手機' }),
+          el('br'),
+          document.createTextNode(
+            (st.pendingSwap.requestedAtShort || '') +
+              ' 申請（' +
+              (st.pendingSwap.deviceDesc || '另一支手機') +
+              '）。如果不是你，請立刻告訴管理者。'
+          )
+        ])
+      );
+    }
+
+    // 頂部：姓名 · 日期 · 今天班別
+    var headerText = '';
+    if (st && st.bound && st.staff && st.today) {
+      var shiftText = st.today.isWorking && st.today.shift
+        ? st.today.shift.name + ' ' + st.today.shift.startTime + '–' + st.today.shift.endTime
+        : '今天沒有排班';
+      headerText =
+        st.staff.name +
+        '　·　' +
+        formatDisplayDate(st.today.date, st.today.weekday) +
+        '　·　' +
+        shiftText;
+    } else if (state.reapplyMode) {
+      headerText = formatDisplayDate() + '　·　請掃描牆上 QR Code 重新申請綁定';
+    } else {
+      headerText = formatDisplayDate() + '　·　尚未綁定手機';
+    }
+    elScreen.appendChild(el('div', { className: 'who', text: headerText }));
+
+    // 相機觀景窗容器
+    var cameraArea = el('div');
+    var vf = el('div', { className: 'viewfinder' + (hasSwap ? ' compact' : '') });
+    var videoEl = el('video', {
+      playsinline: '',
+      'webkit-playsinline': '',
+      muted: '',
+      autoplay: ''
+    });
+    vf.appendChild(videoEl);
+    vf.appendChild(el('div', { className: 'viewfinder-frame' }));
+    cameraArea.appendChild(vf);
+    elScreen.appendChild(cameraArea);
+
+    elScreen.appendChild(el('div', { className: 'title-md', text: '對準牆上的 QR Code' }));
+    elScreen.appendChild(
+      el('div', {
+        className: 'who',
+        text: '掃描時會確認一次位置，確認後立即刪除，不會保存。'
+      })
+    );
+
+    if (hasSwap) {
+      elScreen.appendChild(
+        el('div', {
+          className: 'who',
+          text: '這支手機在核准前仍可正常打卡'
+        })
+      );
+    }
+
+    // 底部：我的打卡卡片 + 今天已打的卡
+    var todaySummary = '今天：尚未打卡';
+    if (st && st.bound && st.today) {
+      var parts = [];
+      if (st.today.clockIn) parts.push('上班 ' + st.today.clockIn);
+      if (st.today.clockOut) parts.push('下班 ' + st.today.clockOut);
+      if (parts.length > 0) {
+        todaySummary = parts.join('　');
+      } else if (st.today.pendingPunches && st.today.pendingPunches.length > 0) {
+        todaySummary = '待核准 ' + st.today.pendingPunches[0].time;
+      }
+    }
+
+    elScreen.appendChild(
+      el('div', { className: 'p1-footer' }, [
+        el('button', {
+          className: 'link-btn',
+          type: 'button',
+          text: '📇 我的打卡卡片',
+          onClick: showMyCardPlaceholder
+        }),
+        el('span', { className: 'mono', text: todaySummary })
+      ])
+    );
+
+    // 啟動相機
+    startCameraInto(
+      videoEl,
+      function (rawText) {
+        var parsed = parseQrUrl(rawText);
+        if (!parsed) {
+          renderP3({ code: 'QR_INVALID' });
+          return;
+        }
+        state.entryMode = 'app';
+        handleScannedQr(parsed);
+      },
+      function () {
+        cameraArea.textContent = '';
+        var steps = isIOSDevice()
+          ? [
+              '打開 iPhone「設定」→「Safari」（或您使用的瀏覽器）→「相機」，選擇「允許」。',
+              '或直接改用 iPhone 內建相機掃描牆上 QR Code 並點開網址即可自動打卡。'
+            ]
+          : [
+              '點瀏覽器網址列左側圖示 →「權限」→ 開啟「相機」。',
+              '或直接改用手機內建相機掃描牆上 QR Code 並點開網址即可自動打卡。'
+            ];
+        cameraArea.appendChild(
+          el('div', { className: 'camera-fallback' }, [
+            el('b', { text: '需要相機權限才能掃描 QR Code' }),
+            el(
+              'ol',
+              null,
+              steps.map(function (s) {
+                return el('li', { text: s });
+              })
+            ),
+            el('button', {
+              className: 'btn bad',
+              type: 'button',
+              text: '我已開啟，再試一次',
+              onClick: renderP1Screen
+            })
+          ])
+        );
+      }
+    );
+  }
+
+  // ===== 核心打卡流程（流程一：方式一與方式二共用） =====
+  async function handleScannedQr(qr) {
+    state.pendingQr = qr;
+    var token = await getStoredToken();
+
+    if (!token || state.reapplyMode) {
+      renderP4();
+      return;
+    }
+
+    runPunchWithQr(qr);
+  }
+
+  async function runPunchWithQr(qr) {
+    state.pendingQr = qr;
+    state.lastRetryFn = function () {
+      runPunchWithQr(qr);
+    };
+    renderLoading('正在確認位置與打卡…');
+
+    var loc = await getLocationOnce();
+    if (!loc.ok) {
+      renderP3({ code: loc.code });
+      return;
+    }
+
+    var token = await getStoredToken();
+    // 經緯度只送給伺服器計算距離，不保留在任何狀態或儲存空間
+    var res = await callApi({
+      action: 'punch',
+      token: token,
+      site: qr.site,
+      v: qr.v,
+      k: qr.k,
+      lat: loc.lat,
+      lng: loc.lng,
+      accuracy: loc.accuracy
+    });
+    loc = null;
+
+    if (!res || !res.ok) {
+      var code = (res && res.code) || 'SERVER_ERROR';
+      if (code === 'NOT_BOUND') {
+        renderP4();
+        return;
+      }
+      renderP3(res || { code: 'SERVER_ERROR' });
+      return;
+    }
+
+    // 待核准手機打卡 → 顯示 P6 樣式（SPEC §6.2）
+    if (res.isPendingBinding || res.status === '待核准') {
+      renderP6({
+        mode: 'pending_punch',
+        staffName: res.staffName,
+        punchType: res.punchType,
+        time: res.time,
+        isUnscheduled: res.isUnscheduled
+      });
+      return;
+    }
+
+    renderP2(res);
+  }
+
+  // ===== 畫面：P2 成功 =====
+  function renderP2(res) {
+    clearTimersAndCamera();
+    setTheme('ok');
+    vibrate(80);
+    elScreen.textContent = '';
+
+    elScreen.appendChild(el('div', { className: 'status-icon ok', text: '✓' }));
+    elScreen.appendChild(
+      el('div', { className: 'title-lg', text: res.title || res.punchType + '打卡完成' })
+    );
+
+    if (res.isUnscheduled) {
+      elScreen.appendChild(
+        el('div', null, [
+          el('span', { className: 'pill warn', text: '今天沒有排班，已記錄並通知管理者' })
+        ])
+      );
+    }
+
+    elScreen.appendChild(el('div', { className: 'big-time', text: res.time || '' }));
+    elScreen.appendChild(
+      el('div', {
+        text: (res.staffName || '') + '　·　' + formatDisplayDate(res.date, res.weekday)
+      })
+    );
+
+    if (res.lateMinutes > 0) {
+      elScreen.appendChild(
+        el('div', null, [
+          el('span', { className: 'pill warn', text: '比班別晚 ' + res.lateMinutes + ' 分鐘' })
+        ])
+      );
+    } else if (res.earlyMinutes > 0) {
+      elScreen.appendChild(
+        el('div', null, [
+          el('span', { className: 'pill warn', text: '比班別早 ' + res.earlyMinutes + ' 分鐘' })
+        ])
+      );
+    }
+
+    if (res.isDuplicate && res.duplicateOfTime) {
+      elScreen.appendChild(
+        el('div', null, [
+          el('span', {
+            className: 'pill info',
+            text: '你在 ' + res.duplicateOfTime + ' 已經打過卡了'
+          })
+        ])
+      );
+    }
+
+    elScreen.appendChild(el('div', { className: 'spacer' }));
+
+    var distLine =
+      typeof res.distance === 'number' ? '在範圍內（距離 ' + res.distance + ' 公尺）' : '在範圍內';
+    var infoDiv = el('div', { style: 'font-size:13px' }, [document.createTextNode(distLine)]);
+
+    if (state.entryMode === 'app') {
+      infoDiv.appendChild(el('br'));
+      infoDiv.appendChild(document.createTextNode('3 秒後回到首頁'));
+      elScreen.appendChild(infoDiv);
+      elScreen.appendChild(
+        el('button', {
+          className: 'btn sec-ok',
+          style: 'margin-top:12px',
+          type: 'button',
+          text: '完成',
+          onClick: enterP1
+        })
+      );
+      state.autoReturnTimer = window.setTimeout(enterP1, 3000);
+    } else {
+      // 方式一（內建相機開 /s）：停留在結果畫面，底部提供「再掃一次」與「我的打卡卡片」（SPEC §6.1、§6.5）
+      elScreen.appendChild(infoDiv);
+      elScreen.appendChild(
+        el('div', { className: 'btn-row' }, [
+          el('button', {
+            className: 'btn sec-ok',
+            type: 'button',
+            text: '再掃一次',
+            onClick: function () {
+              state.entryMode = 'app';
+              enterP1();
+            }
+          }),
+          el('button', {
+            className: 'btn sec-ok',
+            type: 'button',
+            text: '我的打卡卡片',
+            onClick: showMyCardPlaceholder
+          })
+        ])
+      );
     }
   }
 
-  btnScanStart.addEventListener('click', startCamera);
-  btnScanStop.addEventListener('click', function () {
-    stopCamera();
-    if (elStatusQr.textContent === '掃描中') {
-      setBadge(elStatusQr, 'warn', '已停止');
+  // ===== 畫面：P3 失敗（共用版型，文案嚴格對齊 SPEC.md §6.3） =====
+  function renderP3(err) {
+    clearTimersAndCamera();
+    setTheme('bad');
+    vibrate([80, 80, 80]);
+    elScreen.textContent = '';
+
+    var code = (err && err.code) || 'SERVER_ERROR';
+    var reason = '伺服器暫時無法回應';
+    var nextText = '請稍後再試一次，或告訴管理者。';
+    var steps = null;
+    var btnLabel = '重新掃描';
+    var btnAction = function () {
+      state.entryMode = 'app';
+      enterP1();
+    };
+
+    if (code === 'QR_INVALID') {
+      reason = '這張 QR Code 已經停用';
+      nextText = '請掃描牆上最新的 QR Code，或告訴管理者。';
+      btnLabel = '重新掃描';
+    } else if (code === 'NO_LOCATION_PERMISSION') {
+      reason = '需要確認你的位置才能打卡';
+      nextText = '請依以下步驟開啟定位權限：';
+      steps = isIOSDevice()
+        ? [
+            '打開 iPhone「設定」→「隱私權與安全性」→「定位服務」（確認已開啟）。',
+            '往下滑找到「Safari 網站」（或您使用的瀏覽器），選「使用 App 期間」並開啟「準確位置」。',
+            '回到這個畫面，點擊下方按鈕再試一次。'
+          ]
+        : [
+            '打開手機「設定」→「位置」（確認已開啟）。',
+            '點「應用程式權限」→ 找到「Chrome」，選「僅在使用應用程式時允許」並開啟「使用精確位置」。',
+            '回到這個畫面，點擊下方按鈕再試一次。'
+          ];
+      btnLabel = '我已開啟，再試一次';
+      btnAction = function () {
+        if (state.lastRetryFn) state.lastRetryFn();
+        else enterP1();
+      };
+    } else if (code === 'LOW_ACCURACY') {
+      reason = '定位訊號不夠準';
+      nextText = '請走到窗邊或室外再掃一次。';
+      btnLabel = '重新掃描';
+    } else if (code === 'OUT_OF_RANGE') {
+      var distText =
+        err && err.data && err.data.distanceText
+          ? err.data.distanceText
+          : (err && err.data && typeof err.data.distance === 'number'
+              ? err.data.distance + ' 公尺'
+              : '較遠處');
+      reason = err && err.isBinding ? '不送出：請到上班地點申請' : '不在打卡範圍內';
+      nextText = '你距離學校約 ' + distText + '，請到學校後再掃一次。';
+      btnLabel = '重新掃描';
+    } else if (code === 'NETWORK') {
+      reason = '沒有網路，打卡沒有送出';
+      nextText = '請確認網路後再試一次。';
+      btnLabel = '重新送出';
+      btnAction = function () {
+        if (state.lastRetryFn) state.lastRetryFn();
+        else enterP1();
+      };
+    } else if (code === 'DEVICE_DISABLED') {
+      reason = '這支手機已停用';
+      nextText = '你的打卡已改到另一支手機。如有疑問請告訴管理者。';
+      btnLabel = '重新申請綁定';
+      btnAction = function () {
+        state.reapplyMode = true;
+        if (state.pendingQr) {
+          renderP4();
+        } else {
+          enterP1();
+        }
+      };
+    } else if (code === 'ALREADY_BOUND') {
+      reason = '無法重複申請綁定';
+      nextText = (err && err.message) || '這支手機已經綁定，如需更改請告訴管理者。';
+      btnLabel = '回到首頁';
+    } else if (code === 'ALREADY_PENDING') {
+      reason = '已有申請等候中';
+      nextText = '請等候管理者核准，如有疑問請告訴管理者。';
+      btnLabel = '回到首頁';
+    } else if (code === 'STAFF_INACTIVE') {
+      reason = '人員帳號已停用';
+      nextText = '如有疑問請告訴管理者。';
+      btnLabel = '回到首頁';
+    } else {
+      reason = (err && err.message) || '伺服器暫時無法回應';
+      nextText = '請稍後再試一次，或告訴管理者。';
+      btnLabel = '重新掃描';
     }
-  });
+
+    elScreen.appendChild(el('div', { className: 'status-icon bad', text: '✕' }));
+    elScreen.appendChild(el('div', { className: 'title-lg', text: '這次沒有打卡成功' }));
+    elScreen.appendChild(el('div', { className: 'fail-reason', text: reason }));
+    elScreen.appendChild(el('div', { className: 'fail-next', text: nextText }));
+
+    if (steps) {
+      elScreen.appendChild(
+        el(
+          'ol',
+          { className: 'fail-steps' },
+          steps.map(function (s) {
+            return el('li', { text: s });
+          })
+        )
+      );
+    }
+
+    elScreen.appendChild(el('div', { className: 'spacer' }));
+    elScreen.appendChild(el('div', { className: 'fail-norecord', text: '這次不會留下任何紀錄。' }));
+    elScreen.appendChild(
+      el('button', {
+        className: 'btn bad',
+        type: 'button',
+        text: btnLabel,
+        onClick: btnAction
+      })
+    );
+  }
+
+  // ===== 畫面：P4 未綁定提示（含 v1.1 綁定在哪一邊說明與隱私聲明） =====
+  function renderP4() {
+    clearTimersAndCamera();
+    setTheme('');
+    elScreen.textContent = '';
+
+    elScreen.appendChild(el('div', { style: 'font-size:48px;margin-top:24px', text: '📱' }));
+    elScreen.appendChild(el('div', { className: 'title-lg', text: '這支手機還沒綁定' }));
+
+    var desc = el(
+      'div',
+      { style: 'font-size:15px;color:var(--ink-2);margin-top:14px;text-align:left' },
+      [
+        el('p', { style: 'margin:0 0 12px', text: '綁定後，這支手機就是你的打卡手機。' }),
+        el('p', {
+          style: 'margin:0 0 12px;font-size:14px',
+          text: '如果你曾經在這支手機綁定過（例如在主畫面 App，或很久沒打卡），請直接申請，系統會當作更換手機，由管理者核准。'
+        }),
+        el('p', { style: 'margin:0;font-size:14px' }, [
+          document.createTextNode('系統只會在這支手機的瀏覽器裡存一組隨機代碼，'),
+          el('b', { text: '不會讀取' }),
+          document.createTextNode('手機號碼、照片、通訊錄或任何個人資料。')
+        ])
+      ]
+    );
+    elScreen.appendChild(desc);
+
+    elScreen.appendChild(el('div', { className: 'spacer' }));
+    elScreen.appendChild(
+      el('button', {
+        className: 'btn pri',
+        type: 'button',
+        text: '現在綁定',
+        onClick: openP5
+      })
+    );
+    elScreen.appendChild(
+      el('button', {
+        className: 'btn sec',
+        type: 'button',
+        text: '先不要',
+        onClick: function () {
+          state.reapplyMode = false;
+          state.entryMode = 'app';
+          enterP1();
+        }
+      })
+    );
+  }
+
+  // ===== 畫面：P5 選姓名 =====
+  async function openP5() {
+    renderLoading('讀取人員名單…');
+    var res = await callApi({ action: 'roster' });
+    if (!res || !res.ok) {
+      state.lastRetryFn = openP5;
+      renderP3(res || { code: 'NETWORK' });
+      return;
+    }
+    state.roster = res.roster || [];
+    state.selectedStaffId = null;
+    renderP5();
+  }
+
+  function renderP5() {
+    clearTimersAndCamera();
+    setTheme('');
+    elScreen.classList.add('left');
+    elScreen.textContent = '';
+
+    elScreen.appendChild(
+      el('button', {
+        className: 'back-link',
+        type: 'button',
+        text: '‹ 返回',
+        onClick: renderP4
+      })
+    );
+    elScreen.appendChild(el('div', { className: 'title-lg', text: '你是哪一位？' }));
+    elScreen.appendChild(
+      el('div', { className: 'who', text: '點選你的名字，送出後由管理者核准。' })
+    );
+
+    var submitBtn = el('button', {
+      className: 'btn pri',
+      type: 'button',
+      text: '送出申請',
+      disabled: !state.selectedStaffId ? '' : null,
+      onClick: submitBinding
+    });
+
+    if (state.roster.length === 0) {
+      elScreen.appendChild(
+        el('div', {
+          className: 'info-card',
+          style: 'border:1px solid var(--line)',
+          text: '目前名單中尚未建立人員，請通知管理者先在後台新增人員。'
+        })
+      );
+    } else {
+      var listEl = el('div', { className: 'namelist' });
+      state.roster.forEach(function (person) {
+        var isSelected = state.selectedStaffId === person.staff_id;
+        var isPending = person.tag === '申請中';
+        var isBound = person.tag === '已綁定';
+
+        var rightEl = null;
+        if (isSelected) {
+          rightEl = el('span', { style: 'color:var(--ink);font-size:18px', text: '●' });
+        } else if (isPending) {
+          rightEl = el('span', { className: 'tag pending', text: '申請中' });
+        } else if (isBound) {
+          rightEl = el('span', { className: 'tag bound', text: '已綁定' });
+        }
+
+        var item = el(
+          'button',
+          {
+            className:
+              'name-item' +
+              (isSelected ? ' selected' : '') +
+              (isPending ? ' pending-disabled' : ''),
+            type: 'button',
+            onClick: function () {
+              if (isPending) {
+                showModal('無法重複申請', '已有申請等候中，請等候管理者核准。', [
+                  { label: '知道了', style: 'pri' }
+                ]);
+                return;
+              }
+              if (isBound) {
+                showModal(
+                  '申請更換手機',
+                  person.name + '已綁定其他手機，要申請改用這支手機嗎？',
+                  [
+                    {
+                      label: '是的，申請改用這支手機',
+                      style: 'pri',
+                      onClick: function () {
+                        state.selectedStaffId = person.staff_id;
+                        renderP5();
+                      }
+                    },
+                    { label: '取消', style: 'sec' }
+                  ]
+                );
+                return;
+              }
+              state.selectedStaffId = person.staff_id;
+              renderP5();
+            }
+          },
+          [el('span', { text: person.name }), rightEl]
+        );
+        listEl.appendChild(item);
+      });
+      elScreen.appendChild(listEl);
+    }
+
+    elScreen.appendChild(el('div', { className: 'spacer' }));
+    elScreen.appendChild(submitBtn);
+  }
+
+  async function submitBinding() {
+    if (!state.selectedStaffId || !state.pendingQr) return;
+    state.lastRetryFn = submitBinding;
+    renderLoading('正在確認位置並送出申請…');
+
+    var loc = await getLocationOnce();
+    if (!loc.ok) {
+      renderP3({ code: loc.code });
+      return;
+    }
+
+    // 依 SPEC.md v1.3：若瀏覽器中已有通行碼，申請綁定時一定要一併送出
+    var existingToken = await getStoredToken();
+    var payload = {
+      action: 'requestBinding',
+      staff_id: state.selectedStaffId,
+      site: state.pendingQr.site,
+      v: state.pendingQr.v,
+      k: state.pendingQr.k,
+      lat: loc.lat,
+      lng: loc.lng,
+      accuracy: loc.accuracy,
+      deviceDesc: getSimplifiedDeviceDesc()
+    };
+    if (existingToken) {
+      payload.token = existingToken;
+    }
+    loc = null;
+
+    var res = await callApi(payload);
+    if (!res || !res.ok) {
+      var errObj = res || { code: 'SERVER_ERROR' };
+      errObj.isBinding = true;
+      renderP3(errObj);
+      return;
+    }
+
+    state.reapplyMode = false;
+    await saveStoredToken(res.token);
+    renderP6({
+      mode: res.requestType === '更換手機' ? 'swap_request' : 'new_request',
+      staffName: res.staffName,
+      punchType: res.punchType,
+      time: res.time,
+      isUnscheduled: res.isUnscheduled
+    });
+  }
+
+  // ===== 畫面：P6 申請已送出（待核准） =====
+  function renderP6(info) {
+    clearTimersAndCamera();
+    setTheme('warn');
+    vibrate(80);
+    elScreen.textContent = '';
+
+    var title = '已送出綁定申請';
+    if (info.mode === 'swap_request') title = '已送出更換手機申請';
+    else if (info.mode === 'pending_punch') title = '打卡已記錄（待核准）';
+
+    elScreen.appendChild(el('div', { className: 'status-icon warn', text: '⏳' }));
+    elScreen.appendChild(el('div', { className: 'title-lg', text: title }));
+    elScreen.appendChild(
+      el('div', {
+        style: 'font-size:15px;margin-top:8px;color:#6E4A12',
+        text: (info.staffName || '') + '　·　等候管理者核准'
+      })
+    );
+
+    if (info.mode === 'swap_request') {
+      elScreen.appendChild(
+        el('div', {
+          style: 'font-size:13px;margin-top:4px;color:#6E4A12',
+          text: '核准後舊手機將停用'
+        })
+      );
+    }
+
+    var cardChildren = [
+      document.createTextNode('這次打卡已記錄：'),
+      el('b', {
+        className: 'mono',
+        text: (info.punchType || '上班') + ' ' + (info.time || '')
+      }),
+      el('br')
+    ];
+    if (info.isUnscheduled) {
+      cardChildren.push(
+        el('span', {
+          style: 'color:var(--warn);font-weight:600',
+          text: '今天沒有排班，已記錄並通知管理者。'
+        }),
+        el('br')
+      );
+    }
+    cardChildren.push(
+      el('span', {
+        style: 'color:var(--warn)',
+        text: '核准後自動生效，不需要重新打卡。'
+      })
+    );
+    elScreen.appendChild(el('div', { className: 'info-card' }, cardChildren));
+
+    elScreen.appendChild(el('div', { className: 'spacer' }));
+    elScreen.appendChild(
+      el('div', {
+        style: 'font-size:13px;color:#6E4A12;margin-bottom:12px',
+        text: '核准前每次打卡都會先記為「待核准」'
+      })
+    );
+
+    if (state.entryMode === 'url') {
+      elScreen.appendChild(
+        el('div', { className: 'btn-row' }, [
+          el('button', {
+            className: 'btn sec-warn',
+            type: 'button',
+            text: '再掃一次',
+            onClick: function () {
+              state.entryMode = 'app';
+              enterP1();
+            }
+          }),
+          el('button', {
+            className: 'btn sec-warn',
+            type: 'button',
+            text: '我的打卡卡片',
+            onClick: showMyCardPlaceholder
+          })
+        ])
+      );
+    } else {
+      elScreen.appendChild(
+        el('button', {
+          className: 'btn sec-warn',
+          type: 'button',
+          text: '完成',
+          onClick: enterP1
+        })
+      );
+    }
+  }
+
+  // ===== 隱藏測試模式設定畫面（僅能手動輸入 ?test-setup=1 進入，畫面無任何連結） =====
+  function renderTestSetup() {
+    clearTimersAndCamera();
+    setTheme('');
+    elScreen.classList.add('left');
+    elScreen.textContent = '';
+
+    elScreen.appendChild(el('div', { className: 'title-lg', text: '測試環境設定' }));
+    elScreen.appendChild(
+      el('p', {
+        className: 'who',
+        text: '請貼上本機 DEPLOYMENT.md 中的測試 Apps Script 網址（必須以 https://script.google.com/macros/s/ 開頭、/exec 結尾）。測試與正式通行碼會分開存放，切換時不清除任何資料。'
+      })
+    );
+
+    var input = el('input', {
+      className: 'setup-input',
+      type: 'url',
+      inputmode: 'url',
+      autocomplete: 'off',
+      placeholder: 'https://script.google.com/macros/s/.../exec'
+    });
+    input.value = getTestApiUrl();
+
+    var errEl = el('div', { className: 'setup-error' });
+
+    elScreen.appendChild(input);
+    elScreen.appendChild(errEl);
+
+    elScreen.appendChild(
+      el('button', {
+        className: 'btn pri',
+        type: 'button',
+        text: '切換為測試環境',
+        onClick: function () {
+          var val = input.value.trim();
+          if (!APPS_SCRIPT_URL_RE.test(val)) {
+            errEl.textContent =
+              '網址格式不符：只接受 https://script.google.com/macros/s/.../exec 格式的 Apps Script 網址。';
+            return;
+          }
+          if (val === PROD_API_URL) {
+            errEl.textContent = '這是正式環境網址，請貼上「測試用」的 Apps Script 網址。';
+            return;
+          }
+          errEl.textContent = '';
+          try {
+            window.localStorage.setItem(TEST_API_URL_KEY, val);
+          } catch (_) {}
+          syncTestBanner();
+          state.statusData = null;
+          enterP1();
+        }
+      })
+    );
+
+    elScreen.appendChild(
+      el('button', {
+        className: 'btn sec',
+        type: 'button',
+        text: '切回正式環境（不清除任何通行碼）',
+        onClick: function () {
+          try {
+            window.localStorage.removeItem(TEST_API_URL_KEY);
+          } catch (_) {}
+          syncTestBanner();
+          state.statusData = null;
+          enterP1();
+        }
+      })
+    );
+  }
+
+  // ===== 啟動流程 =====
+  async function boot() {
+    syncTestBanner();
+
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      var swPath = document.body.getAttribute('data-entry') === 'url' ? '../sw.js' : './sw.js';
+      navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).catch(function () {});
+    }
+
+    await initBarcodeDetector();
+
+    var params = new URLSearchParams(window.location.search);
+    var isTestSetup = params.get('test-setup') === '1';
+    var site = (params.get('site') || '').trim();
+    var v = (params.get('v') || '').trim();
+    var k = (params.get('k') || '').trim();
+
+    // 依 SPEC.md §6.1：讀取網址參數後立刻用 history.replaceState 移除，重新整理或加書籤絕不重複打卡
+    if (window.location.search) {
+      try {
+        window.history.replaceState(null, '', window.location.pathname);
+      } catch (_) {}
+    }
+
+    if (isTestSetup) {
+      renderTestSetup();
+      return;
+    }
+
+    if (site && v && k) {
+      state.entryMode = 'url';
+      handleScannedQr({ site: site, v: v, k: k });
+      return;
+    }
+
+    // 沒有 QR 參數（例如開啟主畫面 App，或在 /s 打卡後按重新整理）→ 進入 P1，絕不自動重複打卡
+    state.entryMode = 'app';
+    enterP1();
+  }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden && isScanning) {
+    if (document.hidden && state.isScanning) {
       stopCamera();
     }
   });
-  window.addEventListener('pagehide', stopCamera);
+  window.addEventListener('pagehide', clearTimersAndCamera);
 
-  // ===== 測試 2：取得定位（絕不顯示、記錄或保存經緯度） =====
-  btnGeo.addEventListener('click', function () {
-    if (!('geolocation' in navigator)) {
-      setBadge(elStatusGeo, 'bad', '失敗');
-      showResult(resultGeo, 'bad', '✕ 此裝置不支援定位功能', [
-        { text: '請改用支援定位的手機瀏覽器測試。' }
-      ]);
-      return;
-    }
-
-    btnGeo.disabled = true;
-    btnGeo.textContent = '定位中（最多等待 15 秒）…';
-    setBadge(elStatusGeo, 'warn', '定位中');
-    resultGeo.className = 'result';
-
-    const startTime = Date.now();
-    navigator.geolocation.getCurrentPosition(
-      function (pos) {
-        const elapsedMs = Date.now() - startTime;
-        // 僅確認有取得數值座標與誤差，不讀取保存或印出經緯度
-        const hasCoords =
-          pos &&
-          pos.coords &&
-          typeof pos.coords.latitude === 'number' &&
-          typeof pos.coords.longitude === 'number';
-        const accuracy =
-          pos && pos.coords && typeof pos.coords.accuracy === 'number'
-            ? Math.round(pos.coords.accuracy)
-            : null;
-
-        btnGeo.disabled = false;
-        btnGeo.textContent = '重新測試取得定位';
-
-        if (!hasCoords || accuracy === null) {
-          setBadge(elStatusGeo, 'bad', '失敗');
-          showResult(resultGeo, 'bad', '✕ 無法讀取定位結果', [
-            { text: '請移到窗邊或室外再試一次。' }
-          ]);
-          return;
-        }
-
-        const withinThreshold = accuracy <= 100;
-        setBadge(elStatusGeo, 'ok', '通過');
-        showResult(resultGeo, 'ok', '✓ 成功取得定位', [
-          { text: '定位誤差：約 ' + accuracy + ' 公尺（耗時 ' + elapsedMs + ' 毫秒）' },
-          {
-            text: withinThreshold
-              ? '誤差符合正式系統門檻（≤ 100 公尺）。'
-              : '提示：目前誤差大於 100 公尺（室內常見），走到窗邊或室外通常會更準確。'
-          },
-          { text: '依隱私規範，經緯度未顯示、未記錄、未保存。' }
-        ]);
-      },
-      function (err) {
-        btnGeo.disabled = false;
-        btnGeo.textContent = '重新測試取得定位';
-        setBadge(elStatusGeo, 'bad', '失敗');
-
-        let title = '✕ 無法取得定位';
-        let hint = '請走到窗邊或室外再試一次。';
-        const code = err && typeof err.code === 'number' ? err.code : 0;
-
-        if (code === 1) {
-          title = '✕ 未允許定位權限';
-          hint = '請到手機「設定」開啟定位服務，並允許 Safari／Chrome 使用位置資訊。';
-        } else if (code === 2) {
-          title = '✕ 目前無法取得位置資訊';
-          hint = '請確認手機的「定位服務」已開啟，並走到窗邊再試一次。';
-        } else if (code === 3) {
-          title = '✕ 定位逾時（超過 15 秒）';
-          hint = '室內 GPS 訊號可能較弱，請走到窗邊或室外再試一次。';
-        }
-
-        showResult(resultGeo, 'bad', title, [
-          { text: hint },
-          { text: '錯誤代碼：' + code, mono: true }
-        ]);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0
-      }
-    );
-  });
-
-  // ===== 測試 3：呼叫 Apps Script doPost =====
-  btnApi.addEventListener('click', async function () {
-    const url = inputApiUrl.value.trim();
-    if (!url) {
-      setBadge(elStatusApi, 'bad', '未填網址');
-      showResult(resultApi, 'bad', '✕ 請先貼上 Apps Script 網址', [
-        { text: '請依照 SETUP.md 步驟部署 Apps Script，並將以 /exec 結尾的網址貼到上方欄位。' }
-      ]);
-      return;
-    }
-
-    if (!url.startsWith('https://')) {
-      setBadge(elStatusApi, 'bad', '網址錯誤');
-      showResult(resultApi, 'bad', '✕ 網址必須以 https:// 開頭', [
-        { text: '請確認貼上的是完整的網頁應用程式網址。' }
-      ]);
-      return;
-    }
-
-    try {
-      window.localStorage.setItem(STORAGE_KEY_API_URL, url);
-    } catch (_) {
-      // 忽略瀏覽器儲存限制
-    }
-
-    btnApi.disabled = true;
-    btnApi.textContent = '連線測試中…';
-    setBadge(elStatusApi, 'warn', '連線中');
-    resultApi.className = 'result';
-
-    const startTime = Date.now();
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8'
-        },
-        body: JSON.stringify({ action: 'ping' }),
-        redirect: 'follow'
-      });
-
-      const elapsedMs = Date.now() - startTime;
-      if (!response.ok) {
-        throw new Error('HTTP 狀態碼 ' + response.status);
-      }
-
-      const text = await response.text();
-      let data = null;
-      try {
-        data = JSON.parse(text);
-      } catch (_) {
-        throw new Error('回應不是 JSON 格式（請確認部署時「誰可以存取」已設為「任何人」，且網址以 /exec 結尾）');
-      }
-
-      if (data && data.ok === true) {
-        setBadge(elStatusApi, 'ok', '通過');
-        showResult(resultApi, 'ok', '✓ 成功呼叫 Apps Script 並收到回應', [
-          { text: '伺服器訊息：' + (data.message || '連線成功') },
-          { text: '伺服器時間：' + (data.serverTime || '未提供'), mono: true },
-          { text: '往返耗時：' + elapsedMs + ' 毫秒' }
-        ]);
-      } else {
-        setBadge(elStatusApi, 'bad', '失敗');
-        showResult(resultApi, 'bad', '✕ 伺服器回傳錯誤', [
-          { text: (data && data.message) || '伺服器未回傳預期結果。' }
-        ]);
-      }
-    } catch (err) {
-      setBadge(elStatusApi, 'bad', '失敗');
-      const msg = err && err.message ? err.message : '網路連線失敗或跨網域存取被阻擋';
-      showResult(resultApi, 'bad', '✕ 無法連接 Apps Script', [
-        { text: '請確認網路正常，並檢查 Apps Script 部署設定：「執行身分＝我」、「誰可以存取＝任何人」。' },
-        { text: '錯誤細節：' + msg, mono: true }
-      ]);
-    } finally {
-      btnApi.disabled = false;
-      btnApi.textContent = '重新測試呼叫 Apps Script';
-    }
-  });
-
-  initEnvironment();
+  boot();
 })();
