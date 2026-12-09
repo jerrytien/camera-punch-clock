@@ -310,59 +310,63 @@
   }
 
   async function openMyCard(targetMonth) {
-    var token = await loadToken();
-    if (!token) {
-      showModal('尚未綁定手機', '這支手機還沒綁定，請先掃描現場 QR Code 申請綁定。', [{ label: '知道了', style: 'pri' }]);
-      return;
-    }
-
-    // 確認目前連線的 API 是否已開放 myCard 能力（正式 API 未升級前維持「第 6 階段開放」提示）
-    var st = state.statusData;
-    if (!st) {
-      var stRes = await callApi({ action: 'status', token: token });
-      if (stRes && stRes.ok) {
-        st = stRes;
-        state.statusData = stRes;
-      } else {
-        showModal('無法載入', (stRes && stRes.message) || '網路連線異常，請稍後再試。', [{ label: '知道了', style: 'pri' }]);
+    try {
+      var token = await getStoredToken();
+      if (!token) {
+        showModal('尚未綁定手機', '這支手機還沒綁定，請先掃描現場 QR Code 申請綁定。', [{ label: '知道了', style: 'pri' }]);
         return;
       }
-    }
 
-    if (!st.capabilities || !st.capabilities.myCard) {
-      showMyCardPlaceholder();
-      return;
-    }
+      // 確認目前連線的 API 是否已開放 myCard 能力（正式 API 未升級前維持「第 6 階段開放」提示）
+      var st = state.statusData;
+      if (!st) {
+        var stRes = await callApi({ action: 'status', token: token });
+        if (stRes && stRes.ok) {
+          st = stRes;
+          state.statusData = stRes;
+        } else {
+          showModal('無法載入', (stRes && stRes.message) || '網路連線異常，請稍後再試。', [{ label: '知道了', style: 'pri' }]);
+          return;
+        }
+      }
 
-    if (st.deviceStatus === '待核准') {
-      showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri' }]);
-      return;
-    }
-    if (!st.bound) {
-      showModal('尚未綁定手機', '這支手機目前無法查看打卡卡片，請重新掃描現場 QR Code。', [{ label: '知道了', style: 'pri' }]);
-      return;
-    }
-
-    renderP8Loading(targetMonth || '');
-    var payload = { action: 'myCard', token: token };
-    if (targetMonth) payload.month = targetMonth;
-    var res = await callApi(payload);
-
-    if (!res || !res.ok) {
-      var code = (res && res.code) || 'SERVER_ERROR';
-      if (code === 'NOT_APPROVED') {
-        showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri', onClick: enterP1 }]);
+      if (!st.capabilities || !st.capabilities.myCard) {
+        showMyCardPlaceholder();
         return;
       }
-      if (code === 'DEVICE_DISABLED') {
-        renderP3({ code: 'DEVICE_DISABLED' });
+
+      if (st.deviceStatus === '待核准') {
+        showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri' }]);
         return;
       }
-      showModal('無法載入打卡卡片', (res && res.message) || '請稍後再試。', [{ label: '返回', style: 'pri', onClick: enterP1 }]);
-      return;
-    }
+      if (!st.bound) {
+        showModal('尚未綁定手機', '這支手機目前無法查看打卡卡片，請重新掃描現場 QR Code。', [{ label: '知道了', style: 'pri' }]);
+        return;
+      }
 
-    renderP8(res.card);
+      renderP8Loading(targetMonth || '');
+      var payload = { action: 'myCard', token: token };
+      if (targetMonth) payload.month = targetMonth;
+      var res = await callApi(payload);
+
+      if (!res || !res.ok) {
+        var code = (res && res.code) || 'SERVER_ERROR';
+        if (code === 'NOT_APPROVED') {
+          showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri', onClick: enterP1 }]);
+          return;
+        }
+        if (code === 'DEVICE_DISABLED') {
+          renderP3({ code: 'DEVICE_DISABLED' });
+          return;
+        }
+        showModal('無法載入打卡卡片', (res && res.message) || '請稍後再試。', [{ label: '返回', style: 'pri', onClick: enterP1 }]);
+        return;
+      }
+
+      renderP8(res.card);
+    } catch (_) {
+      showModal('無法載入', '無法載入，請稍後再試。', [{ label: '知道了', style: 'pri' }]);
+    }
   }
 
   function renderP8Loading(ym) {
