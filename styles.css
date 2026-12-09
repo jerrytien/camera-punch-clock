@@ -517,3 +517,167 @@ body.theme-warn { background: var(--warn-bg); }
   font-size: 13px;
   margin-bottom: 10px;
 }
+
+/* P8 我的打卡卡片（縮小版仿卡鐘，與後台 A2 同款） */
+.p8-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.p8-month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.p8-month-btn {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.p8-month-btn:disabled {
+  background: #EBEEF2;
+  color: #596577;
+  cursor: not-allowed;
+}
+
+.p8-month-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 72px;
+  text-align: center;
+}
+
+.mini-card {
+  background: #F6EED9;
+  color: #3A3220;
+  border: 1px solid #D8CBA5;
+  border-radius: 6px;
+  padding: 10px 8px 8px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.mini-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 2px solid #3A3220;
+  padding-bottom: 5px;
+  margin-bottom: 4px;
+  gap: 8px;
+}
+
+.mini-card-title {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.mini-card-meta {
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+.mini-card table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.mini-card th {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #6B5D3A;
+  border-bottom: 1.5px solid #3A3220;
+  padding: 4px 2px;
+  text-align: center;
+}
+
+.mini-card td {
+  text-align: center;
+  padding: 4px 2px;
+  border-bottom: 1px dashed #CDBF98;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-card td.r {
+  color: #B3261E;
+  font-weight: 600;
+}
+
+.mini-card tr.off td {
+  color: #9A8D6B;
+  background: rgba(169, 156, 120, 0.12);
+}
+
+.mini-card tr.hol td {
+  color: #9A8D6B;
+  background: rgba(179, 38, 30, 0.06);
+}
+
+.mini-card td.note-col {
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.mini-pend {
+  display: inline-block;
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid #EED1A0;
+  border-radius: 4px;
+  font-family: var(--sans);
+  font-size: 11px;
+  padding: 0 4px;
+  margin-left: 2px;
+}
+
+.p8-summary {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 10px;
+  line-height: 1.6;
+}
+
+.p8-footnotes {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: #6B5D3A;
+  line-height: 1.55;
+}
+
+.p8-install-wrap {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
+.p8-install-link {
+  background: none;
+  border: 0;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink-2);
+  text-decoration: underline;
+  cursor: pointer;
+}

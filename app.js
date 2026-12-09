@@ -241,6 +241,9 @@
       Object.keys(attrs).forEach(function (k) {
         if (k === 'className') node.className = attrs[k];
         else if (k === 'text') node.textContent = attrs[k];
+        else if (k === 'disabled') {
+          node.disabled = attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false;
+        }
         else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') {
           node.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
         } else if (attrs[k] !== null && attrs[k] !== undefined) {
@@ -286,6 +289,194 @@
       '我的打卡卡片',
       '「我的打卡卡片」（P8）將於第 6 階段開放。目前第 4 階段提供打卡與綁定功能。',
       [{ label: '知道了', style: 'pri' }]
+    );
+  }
+
+  function shiftMonthStr(ym, delta) {
+    var m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+    if (!m) return '';
+    var d = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1 + delta, 1));
+    var y = d.getUTCFullYear();
+    var mo = d.getUTCMonth() + 1;
+    return y + '-' + (mo < 10 ? '0' + mo : String(mo));
+  }
+
+  function showHomeScreenGuideModal() {
+    var ios = isIOSDevice();
+    var body = ios
+      ? 'iPhone 加入主畫面步驟：\n1. 用 Safari 打開打卡網址。\n2. 點下方「分享」圖示（方框加向上箭頭）。\n3. 點「加入主畫面」→ 右上角「新增」。\n\n提醒：主畫面 App 與 Safari 是分開的環境，改用主畫面 App 第一次掃描會送出「更換手機」申請，核准後就能直接用 App 打卡。'
+      : 'Android 加入主畫面步驟：\n1. 用 Chrome 打開打卡網址。\n2. 點右上角「⋮」選單。\n3. 點「加到主畫面」或「安裝應用程式」。\n\n提醒：主畫面 App 與瀏覽器若各自申請綁定，系統會視為「更換手機」，由管理者核准後生效。';
+    showModal('改用主畫面 App（選用）', body, [{ label: '知道了', style: 'pri' }]);
+  }
+
+  async function openMyCard(targetMonth) {
+    var token = await loadToken();
+    if (!token) {
+      showModal('尚未綁定手機', '這支手機還沒綁定，請先掃描現場 QR Code 申請綁定。', [{ label: '知道了', style: 'pri' }]);
+      return;
+    }
+
+    // 確認目前連線的 API 是否已開放 myCard 能力（正式 API 未升級前維持「第 6 階段開放」提示）
+    var st = state.statusData;
+    if (!st) {
+      var stRes = await callApi({ action: 'status', token: token });
+      if (stRes && stRes.ok) {
+        st = stRes;
+        state.statusData = stRes;
+      } else {
+        showModal('無法載入', (stRes && stRes.message) || '網路連線異常，請稍後再試。', [{ label: '知道了', style: 'pri' }]);
+        return;
+      }
+    }
+
+    if (!st.capabilities || !st.capabilities.myCard) {
+      showMyCardPlaceholder();
+      return;
+    }
+
+    if (st.deviceStatus === '待核准') {
+      showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri' }]);
+      return;
+    }
+    if (!st.bound) {
+      showModal('尚未綁定手機', '這支手機目前無法查看打卡卡片，請重新掃描現場 QR Code。', [{ label: '知道了', style: 'pri' }]);
+      return;
+    }
+
+    renderP8Loading(targetMonth || '');
+    var payload = { action: 'myCard', token: token };
+    if (targetMonth) payload.month = targetMonth;
+    var res = await callApi(payload);
+
+    if (!res || !res.ok) {
+      var code = (res && res.code) || 'SERVER_ERROR';
+      if (code === 'NOT_APPROVED') {
+        showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri', onClick: enterP1 }]);
+        return;
+      }
+      if (code === 'DEVICE_DISABLED') {
+        renderP3({ code: 'DEVICE_DISABLED' });
+        return;
+      }
+      showModal('無法載入打卡卡片', (res && res.message) || '請稍後再試。', [{ label: '返回', style: 'pri', onClick: enterP1 }]);
+      return;
+    }
+
+    renderP8(res.card);
+  }
+
+  function renderP8Loading(ym) {
+    clearTimersAndCamera();
+    setTheme('');
+    elScreen.classList.add('left');
+    elScreen.textContent = '';
+    elScreen.appendChild(
+      el('div', { className: 'p8-top' }, [
+        el('button', { className: 'back-link', type: 'button', text: '‹ 返回', onClick: enterP1 })
+      ])
+    );
+    elScreen.appendChild(el('p', { className: 'who', text: '載入打卡卡片中' + (ym ? '（' + ym + '）' : '') + '…' }));
+  }
+
+  function renderP8(card) {
+    clearTimersAndCamera();
+    setTheme('');
+    elScreen.classList.add('left');
+    elScreen.textContent = '';
+
+    var canPrev = card.yearMonth > card.minMonth;
+    var canNext = card.yearMonth < card.maxMonth;
+
+    var topBar = el('div', { className: 'p8-top' }, [
+      el('button', { className: 'back-link', type: 'button', text: '‹ 返回', onClick: enterP1 }),
+      el('div', { className: 'p8-month-nav' }, [
+        el('button', {
+          className: 'p8-month-btn',
+          type: 'button',
+          text: '‹ 上月',
+          disabled: !canPrev,
+          onClick: function () {
+            if (canPrev) openMyCard(shiftMonthStr(card.yearMonth, -1));
+          }
+        }),
+        el('span', { className: 'p8-month-label mono', text: card.year + '/' + (card.month < 10 ? '0' + card.month : card.month) }),
+        el('button', {
+          className: 'p8-month-btn',
+          type: 'button',
+          text: '下月 ›',
+          disabled: !canNext,
+          onClick: function () {
+            if (canNext) openMyCard(shiftMonthStr(card.yearMonth, 1));
+          }
+        })
+      ])
+    ]);
+    elScreen.appendChild(topBar);
+
+    var table = el('table');
+    var thead = el('thead', {}, [
+      el('tr', {}, [
+        el('th', { style: 'width:20%', text: '日' }),
+        el('th', { style: 'width:11%', text: '班' }),
+        el('th', { style: 'width:22%', text: '上班' }),
+        el('th', { style: 'width:21%', text: '下班' }),
+        el('th', { style: 'width:26%', text: '註' })
+      ])
+    ]);
+    table.appendChild(thead);
+
+    var tbody = el('tbody');
+    (card.days || []).forEach(function (d) {
+      var tr = el('tr', { className: d.rowStyle || '' });
+      tr.appendChild(el('td', { text: d.dayPadded + ' ' + d.weekday }));
+      tr.appendChild(el('td', { text: d.shiftCode || '' }));
+
+      var tdIn = el('td', { className: d.inRed ? 'r' : '' });
+      tdIn.appendChild(document.createTextNode(d.inDisplay || ''));
+      if (d.pendingPunches && d.pendingPunches.length > 0) {
+        tdIn.appendChild(el('span', { className: 'mini-pend', text: '待 ' + d.pendingPunches[0].time }));
+      }
+      tr.appendChild(tdIn);
+
+      tr.appendChild(el('td', { className: d.outRed ? 'r' : '', text: d.outDisplay || '' }));
+      tr.appendChild(el('td', { className: 'note-col' + (d.noteRed ? ' r' : ''), text: d.note || '' }));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+
+    var cardBox = el('div', { className: 'mini-card' }, [
+      el('div', { className: 'mini-card-head' }, [
+        el('span', { className: 'mini-card-title', text: '出勤卡' }),
+        el('span', { className: 'mini-card-meta', text: card.staffName + '　' + card.year + '/' + (card.month < 10 ? '0' + card.month : card.month) })
+      ]),
+      table
+    ]);
+    elScreen.appendChild(cardBox);
+
+    var st = card.stats || {};
+    var summaryText =
+      '本月：應出勤 ' + (st.expectedDays || 0) + ' 天、已出勤 ' + (st.attendedDays || 0) +
+      ' 天、遲到 ' + (st.lateCount || 0) + ' 次、早退 ' + (st.earlyCount || 0) +
+      ' 次、缺卡 ' + (st.missingCount || 0) + ' 次。有疑問請直接找管理者補登。';
+    elScreen.appendChild(el('div', { className: 'p8-summary', text: summaryText }));
+
+    if (card.makeupFootnotes && card.makeupFootnotes.length > 0) {
+      var fnBox = el('div', { className: 'p8-footnotes' });
+      card.makeupFootnotes.forEach(function (fn) {
+        fnBox.appendChild(el('div', { text: '* 補登：' + fn }));
+      });
+      elScreen.appendChild(fnBox);
+    }
+
+    elScreen.appendChild(
+      el('div', { className: 'p8-install-wrap' }, [
+        el('button', {
+          className: 'p8-install-link',
+          type: 'button',
+          text: '改用主畫面 App（選用）',
+          onClick: showHomeScreenGuideModal
+        })
+      ])
     );
   }
 
@@ -607,7 +798,7 @@
           className: 'link-btn',
           type: 'button',
           text: '📇 我的打卡卡片',
-          onClick: showMyCardPlaceholder
+          onClick: function () { openMyCard(); }
         }),
         el('span', { className: 'mono', text: todaySummary })
       ])
@@ -813,7 +1004,7 @@
             className: 'btn sec-ok',
             type: 'button',
             text: '我的打卡卡片',
-            onClick: showMyCardPlaceholder
+            onClick: function () { openMyCard(); }
           })
         ])
       );
@@ -1230,7 +1421,7 @@
             className: 'btn sec-warn',
             type: 'button',
             text: '我的打卡卡片',
-            onClick: showMyCardPlaceholder
+            onClick: function () { openMyCard(); }
           })
         ])
       );
