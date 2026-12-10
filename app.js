@@ -201,6 +201,48 @@
     } catch (_) {}
   }
 
+  function delayMs(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  /**
+   * 產生 NO_LOCATION_PERMISSION 的畫面資料（含第一次失敗與重試仍失敗的差異）
+   */
+  function buildLocationDeniedViewModel(opts) {
+    var o = opts || {};
+    var isIOS = !!o.isIOS;
+    var isStandalone = !!o.isStandalone;
+    var isUrlEntry = o.entryMode === 'url' && !isStandalone;
+    var isRetry = !!o.isRetry;
+
+    var steps = buildLocationGuideSteps(isIOS, isStandalone, o.permissionState);
+    if (!isRetry) {
+      return {
+        reason: '需要確認你的位置才能打卡',
+        retryNotice: '',
+        nextText: '請依序檢查以下定位設定：',
+        steps: steps,
+        btnLabel: '我已開啟，再試一次',
+        btnMode: 'retry'
+      };
+    }
+
+    var retryNotice = isStandalone
+      ? '還是沒有取得位置。如果已經改好設定，請把「打卡」App 從多工畫面滑掉後重新打開，再掃描一次。'
+      : '還是沒有取得位置。如果已經改好設定，請關掉這個頁面，再重新掃描 QR Code。';
+
+    return {
+      reason: '需要確認你的位置才能打卡',
+      retryNotice: retryNotice,
+      nextText: '你也可以再檢查以下定位設定：',
+      steps: steps,
+      btnLabel: '重新掃描',
+      btnMode: isUrlEntry ? 'hint_camera_rescan' : 'enter_p1'
+    };
+  }
+
   function isIOSDevice() {
     var ua = navigator.userAgent || '';
     return /iPhone|iPad|iPod/i.test(ua);
@@ -939,16 +981,26 @@
     runPunchWithQr(qr);
   }
 
-  async function runPunchWithQr(qr) {
+  async function runPunchWithQr(qr, isRetry) {
     state.pendingQr = qr;
     state.lastRetryFn = function () {
-      runPunchWithQr(qr);
+      return runPunchWithQr(qr, true);
     };
-    renderLoading('正在確認位置與打卡…');
+    renderLoading(isRetry ? '正在確認位置…' : '正在確認位置與打卡…');
 
-    var loc = await getLocationOnce();
+    var loc;
+    if (isRetry) {
+      var pair = await Promise.all([getLocationOnce(), delayMs(350)]);
+      loc = pair[0];
+    } else {
+      loc = await getLocationOnce();
+    }
     if (!loc.ok) {
-      renderP3({ code: loc.code });
+      renderP3({
+        code: loc.code,
+        permissionState: loc.permissionState,
+        isRetry: !!isRetry
+      });
       return;
     }
 
@@ -1097,6 +1149,7 @@
 
     var code = (err && err.code) || 'SERVER_ERROR';
     var reason = '伺服器暫時無法回應';
+    var retryNotice = '';
     var nextText = '請稍後再試一次，或告訴管理者。';
     var steps = null;
     var btnLabel = '重新掃描';
@@ -1110,14 +1163,37 @@
       nextText = '請掃描牆上最新的 QR Code，或告訴管理者。';
       btnLabel = '重新掃描';
     } else if (code === 'NO_LOCATION_PERMISSION') {
-      reason = '需要確認你的位置才能打卡';
-      nextText = '請依序檢查以下定位設定：';
-      steps = buildLocationGuideSteps(isIOSDevice(), isStandaloneMode(), err && err.permissionState);
-      btnLabel = '我已開啟，再試一次';
-      btnAction = function () {
-        if (state.lastRetryFn) state.lastRetryFn();
-        else enterP1();
-      };
+      var locVm = buildLocationDeniedViewModel({
+        isIOS: isIOSDevice(),
+        isStandalone: isStandaloneMode(),
+        entryMode: state.entryMode,
+        permissionState: err && err.permissionState,
+        isRetry: !!(err && err.isRetry)
+      });
+      reason = locVm.reason;
+      retryNotice = locVm.retryNotice;
+      nextText = locVm.nextText;
+      steps = locVm.steps;
+      btnLabel = locVm.btnLabel;
+      if (locVm.btnMode === 'retry') {
+        btnAction = function () {
+          if (state.lastRetryFn) state.lastRetryFn();
+          else enterP1();
+        };
+      } else if (locVm.btnMode === 'hint_camera_rescan') {
+        btnAction = function () {
+          showModal(
+            '請用相機重新掃描',
+            '請先關掉這個瀏覽器頁面，再直接打開手機相機重新掃描牆上的 QR Code 即可完成打卡。',
+            [{ label: '知道了', style: 'pri' }]
+          );
+        };
+      } else {
+        btnAction = function () {
+          state.entryMode = 'app';
+          enterP1();
+        };
+      }
     } else if (code === 'LOW_ACCURACY') {
       reason = '定位訊號不夠準';
       nextText = '請走到窗邊或室外再掃一次。';
@@ -1173,6 +1249,9 @@
     elScreen.appendChild(el('div', { className: 'status-icon bad', text: '✕' }));
     elScreen.appendChild(el('div', { className: 'title-lg', text: '這次沒有打卡成功' }));
     elScreen.appendChild(el('div', { className: 'fail-reason', text: reason }));
+    if (retryNotice) {
+      elScreen.appendChild(el('div', { className: 'fail-retry-notice', text: retryNotice }));
+    }
     elScreen.appendChild(el('div', { className: 'fail-next', text: nextText }));
 
     if (steps) {
@@ -1362,14 +1441,26 @@
     elScreen.appendChild(submitBtn);
   }
 
-  async function submitBinding() {
+  async function submitBinding(isRetry) {
     if (!state.selectedStaffId || !state.pendingQr) return;
-    state.lastRetryFn = submitBinding;
-    renderLoading('正在確認位置並送出申請…');
+    state.lastRetryFn = function () {
+      return submitBinding(true);
+    };
+    renderLoading(isRetry ? '正在確認位置…' : '正在確認位置並送出申請…');
 
-    var loc = await getLocationOnce();
+    var loc;
+    if (isRetry) {
+      var pair = await Promise.all([getLocationOnce(), delayMs(350)]);
+      loc = pair[0];
+    } else {
+      loc = await getLocationOnce();
+    }
     if (!loc.ok) {
-      renderP3({ code: loc.code });
+      renderP3({
+        code: loc.code,
+        permissionState: loc.permissionState,
+        isRetry: !!isRetry
+      });
       return;
     }
 

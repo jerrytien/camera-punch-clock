@@ -343,6 +343,19 @@ body.theme-warn { background: var(--warn-bg); }
   margin-top: 14px;
 }
 
+.fail-retry-notice {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FFF4DE;
+  border: 1.5px solid #E5A94C;
+  color: #7A3B08;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: left;
+}
+
 .fail-next {
   font-size: 14px;
   margin-top: 10px;
