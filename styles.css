@@ -586,9 +586,10 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .mini-card {
-  background: #F6EED9;
+  background: #FCFAF4;
   color: #3A3220;
-  border: 1px solid #D8CBA5;
+  border: 1px solid #E6DDC4;
+  box-shadow: 0 1px 3px rgba(58, 50, 32, 0.08);
   border-radius: 6px;
   padding: 10px 8px 8px;
   font-family: var(--mono);
@@ -636,7 +637,7 @@ body.theme-warn { background: var(--warn-bg); }
 .mini-card td {
   text-align: center;
   padding: 4px 2px;
-  border-bottom: 1px dashed #CDBF98;
+  border-bottom: 1px dashed #D9CDAA;
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
@@ -649,13 +650,13 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .mini-card tr.off td {
-  color: #9A8D6B;
-  background: rgba(169, 156, 120, 0.12);
+  color: #5E5440;
+  background: #ECE7DA;
 }
 
 .mini-card tr.hol td {
-  color: #9A8D6B;
-  background: rgba(179, 38, 30, 0.06);
+  color: #7A2420;
+  background: #F6D5D2;
 }
 
 .mini-card td.note-col {
