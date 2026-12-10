@@ -1082,6 +1082,14 @@
           el('span', { className: 'pill warn', text: '比班別早 ' + res.earlyMinutes + ' 分鐘' })
         ])
       );
+      if (res.showEarlyHint === true) {
+        elScreen.appendChild(
+          el('div', {
+            className: 'early-hint',
+            text: '如果你還沒要下班，可以不用理會，下班時再打一次卡，會以最後一次為準。'
+          })
+        );
+      }
     }
 
     if (res.isDuplicate && res.duplicateOfTime) {

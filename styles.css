@@ -336,6 +336,14 @@ body.theme-warn { background: var(--warn-bg); }
   color: var(--ok);
 }
 
+.early-hint {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 300px;
+}
+
 /* P3 失敗文案 */
 .fail-reason {
   font-size: 18px;
