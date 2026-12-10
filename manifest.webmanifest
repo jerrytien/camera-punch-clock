@@ -1,6 +1,6 @@
 {
-  "name": "打卡",
-  "short_name": "打卡",
+  "name": "卡卡打卡",
+  "short_name": "卡卡打卡",
   "description": "相機打卡系統（第 1 階段功能驗證）",
   "start_url": "./",
   "scope": "./",
