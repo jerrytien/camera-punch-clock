@@ -206,6 +206,77 @@
     return /iPhone|iPad|iPod/i.test(ua);
   }
 
+  function isStandaloneMode() {
+    try {
+      if (window.navigator && window.navigator.standalone === true) return true;
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function queryGeoPermissionState() {
+    return new Promise(function (resolve) {
+      try {
+        if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+          navigator.permissions
+            .query({ name: 'geolocation' })
+            .then(function (res) {
+              if (res && (res.state === 'denied' || res.state === 'prompt' || res.state === 'granted')) {
+                resolve(res.state);
+              } else {
+                resolve('unknown');
+              }
+            })
+            .catch(function () {
+              resolve('unknown');
+            });
+          return;
+        }
+      } catch (_) {}
+      resolve('unknown');
+    });
+  }
+
+  /**
+   * 依手機類型、是否為主畫面 App 與權限狀態，產生兩層定位開啟教學（SPEC v1.9 §6.3）
+   * - Android Chrome 若 permissions.query 回 denied → 只顯示第 1 層（網站設定）
+   * - 若回 granted（網站已允許仍被系統拒）→ 只顯示第 2 層（手機定位設定）
+   * - iOS Safari 因無法明確區分網站設定拒絕與手機定位服務關閉，以及 prompt/unknown 時 → 兩層都列（第 1 層在前）
+   */
+  function buildLocationGuideSteps(isIOS, isStandalone, permissionState) {
+    var siteStep = '';
+    var deviceStep = '';
+
+    if (isIOS) {
+      siteStep = isStandalone
+        ? '先打開 Safari 進入本網站，點網址列左邊「aA」（或頁面設定圖示）→「網站設定」→「位置」→ 選「詢問」或「允許」，再回到主畫面「打卡」App。'
+        : '點網址列左邊「aA」（或頁面設定圖示）→「網站設定」→「位置」→ 選「詢問」或「允許」。';
+      deviceStep =
+        '打開 iPhone「設定」→「隱私權與安全性」→「定位服務」確認已開啟 → 點「Safari 網站」選「使用 App 期間」，並開啟「準確位置」。';
+    } else {
+      siteStep = isStandalone
+        ? '先打開 Chrome 進入本網站，點網址列左邊的設定圖示（或鎖頭）→「權限」（或「網站設定」）→「位置」→ 選「允許」，再回到主畫面「打卡」App。'
+        : '點網址列左邊的設定圖示（或鎖頭）→「權限」（或「網站設定」）→「位置」→ 選「允許」。';
+      deviceStep =
+        '打開手機「設定」→「位置」確認已開啟 →「應用程式權限」→「Chrome」選「僅在使用應用程式時允許」，並開啟「使用精確位置」。';
+    }
+
+    var retryStep = '完成後回到這個畫面，點下方「我已開啟，再試一次」。';
+    var stateVal = String(permissionState || 'unknown');
+
+    if (stateVal === 'granted') {
+      return ['【手機的定位設定】' + deviceStep, retryStep];
+    }
+    if (!isIOS && stateVal === 'denied') {
+      return ['【這個網站的定位設定】' + siteStep, retryStep];
+    }
+    return [
+      '【第 1 層｜這個網站的定位設定】' + siteStep,
+      '【第 2 層｜手機的定位設定】' + deviceStep,
+      retryStep
+    ];
+  }
+
   function getSimplifiedDeviceDesc() {
     var ua = navigator.userAgent || '';
     var device = '手機';
@@ -533,7 +604,9 @@
         },
         function (err) {
           if (err && err.code === 1) {
-            resolve({ ok: false, code: 'NO_LOCATION_PERMISSION' });
+            queryGeoPermissionState().then(function (permState) {
+              resolve({ ok: false, code: 'NO_LOCATION_PERMISSION', permissionState: permState });
+            });
           } else {
             resolve({ ok: false, code: 'LOW_ACCURACY' });
           }
@@ -1038,18 +1111,8 @@
       btnLabel = '重新掃描';
     } else if (code === 'NO_LOCATION_PERMISSION') {
       reason = '需要確認你的位置才能打卡';
-      nextText = '請依以下步驟開啟定位權限：';
-      steps = isIOSDevice()
-        ? [
-            '打開 iPhone「設定」→「隱私權與安全性」→「定位服務」（確認已開啟）。',
-            '往下滑找到「Safari 網站」（或您使用的瀏覽器），選「使用 App 期間」並開啟「準確位置」。',
-            '回到這個畫面，點擊下方按鈕再試一次。'
-          ]
-        : [
-            '打開手機「設定」→「位置」（確認已開啟）。',
-            '點「應用程式權限」→ 找到「Chrome」，選「僅在使用應用程式時允許」並開啟「使用精確位置」。',
-            '回到這個畫面，點擊下方按鈕再試一次。'
-          ];
+      nextText = '請依序檢查以下定位設定：';
+      steps = buildLocationGuideSteps(isIOSDevice(), isStandaloneMode(), err && err.permissionState);
       btnLabel = '我已開啟，再試一次';
       btnAction = function () {
         if (state.lastRetryFn) state.lastRetryFn();
