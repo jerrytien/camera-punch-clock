@@ -10,6 +10,9 @@
   var IDB_NAME = 'punch_clock_db';
   var IDB_STORE = 'tokens';
   var APPS_SCRIPT_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+  var LOCATION_ACCURACY_THRESHOLD_M = 150;
+  var LOCATION_SAMPLE_TIMEOUT_MS = 15000;
+  var RETRY_QR_WINDOW_MS = 2 * 60 * 1000;
 
   var elScreen = document.getElementById('app-screen');
   var elTestBanner = document.getElementById('test-banner');
@@ -23,11 +26,15 @@
     entryMode: document.body.getAttribute('data-entry') === 'url' ? 'url' : 'app',
     statusData: null,
     pendingQr: null,
+    pendingQrScannedAt: 0,
     reapplyMode: false,
     roster: [],
     selectedStaffId: null,
     lastRetryFn: null,
     autoReturnTimer: null,
+    geoWatchId: null,
+    geoSampleTimer: null,
+    cancelActiveGeo: null,
     mediaStream: null,
     scanTimer: null,
     isScanning: false,
@@ -185,10 +192,33 @@
     elScreen.className = 'screen' + (theme ? ' ' + theme : '');
   }
 
+  function stopLocationWatch() {
+    if (state.geoSampleTimer !== null) {
+      window.clearTimeout(state.geoSampleTimer);
+      state.geoSampleTimer = null;
+    }
+    if (state.geoWatchId !== null) {
+      var wid = state.geoWatchId;
+      state.geoWatchId = null;
+      try {
+        if ('geolocation' in navigator && typeof navigator.geolocation.clearWatch === 'function') {
+          navigator.geolocation.clearWatch(wid);
+        }
+      } catch (_) {}
+    }
+  }
+
   function clearTimersAndCamera() {
     if (state.autoReturnTimer) {
       window.clearTimeout(state.autoReturnTimer);
       state.autoReturnTimer = null;
+    }
+    if (typeof state.cancelActiveGeo === 'function') {
+      var cancelFn = state.cancelActiveGeo;
+      state.cancelActiveGeo = null;
+      cancelFn();
+    } else {
+      stopLocationWatch();
     }
     stopCamera();
   }
@@ -619,46 +649,106 @@
     }
   }
 
-  // ===== 定位（只在掃到 QR Code 後呼叫一次，絕不保存或顯示經緯度） =====
-  function getLocationOnce() {
+  // ===== 定位（v1.29：watchPosition 最多 15 秒多次取樣，誤差 <= 150m 立刻送出，絕不保存或顯示經緯度） =====
+  function getLocationSampled() {
+    if (typeof state.cancelActiveGeo === 'function') {
+      var prevCancel = state.cancelActiveGeo;
+      state.cancelActiveGeo = null;
+      prevCancel();
+    } else {
+      stopLocationWatch();
+    }
     return new Promise(function (resolve) {
-      if (!('geolocation' in navigator)) {
+      if (
+        !('geolocation' in navigator) ||
+        typeof navigator.geolocation.watchPosition !== 'function'
+      ) {
         resolve({ ok: false, code: 'NO_LOCATION_PERMISSION' });
         return;
       }
-      navigator.geolocation.getCurrentPosition(
-        function (pos) {
-          if (
-            !pos ||
-            !pos.coords ||
-            typeof pos.coords.latitude !== 'number' ||
-            typeof pos.coords.longitude !== 'number'
-          ) {
-            resolve({ ok: false, code: 'LOW_ACCURACY' });
-            return;
-          }
-          resolve({
+
+      var settled = false;
+      var bestPos = null;
+
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        state.cancelActiveGeo = null;
+        stopLocationWatch();
+        bestPos = null;
+        resolve(result);
+      }
+
+      state.cancelActiveGeo = function () {
+        finish({ ok: false, code: 'CANCELLED' });
+      };
+
+      state.geoSampleTimer = window.setTimeout(function () {
+        if (bestPos) {
+          finish({
             ok: true,
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracy: pos.coords.accuracy
+            lat: bestPos.lat,
+            lng: bestPos.lng,
+            accuracy: bestPos.accuracy
           });
-        },
-        function (err) {
-          if (err && err.code === 1) {
-            queryGeoPermissionState().then(function (permState) {
-              resolve({ ok: false, code: 'NO_LOCATION_PERMISSION', permissionState: permState });
-            });
-          } else {
-            resolve({ ok: false, code: 'LOW_ACCURACY' });
-          }
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 0
+        } else {
+          finish({ ok: false, code: 'LOCATION_TIMEOUT' });
         }
-      );
+      }, LOCATION_SAMPLE_TIMEOUT_MS);
+
+      try {
+        state.geoWatchId = navigator.geolocation.watchPosition(
+          function (pos) {
+            if (settled) return;
+            if (
+              !pos ||
+              !pos.coords ||
+              typeof pos.coords.latitude !== 'number' ||
+              typeof pos.coords.longitude !== 'number' ||
+              !isFinite(pos.coords.latitude) ||
+              !isFinite(pos.coords.longitude)
+            ) {
+              return;
+            }
+            var acc =
+              typeof pos.coords.accuracy === 'number' && isFinite(pos.coords.accuracy) && pos.coords.accuracy >= 0
+                ? pos.coords.accuracy
+                : Infinity;
+            if (!bestPos || acc < bestPos.accuracy) {
+              bestPos = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+                accuracy: acc
+              };
+            }
+            if (acc <= LOCATION_ACCURACY_THRESHOLD_M) {
+              finish({
+                ok: true,
+                lat: bestPos.lat,
+                lng: bestPos.lng,
+                accuracy: bestPos.accuracy
+              });
+            }
+          },
+          function (err) {
+            if (settled) return;
+            if (err && err.code === 1) {
+              stopLocationWatch();
+              queryGeoPermissionState().then(function (permState) {
+                finish({ ok: false, code: 'NO_LOCATION_PERMISSION', permissionState: permState });
+              });
+            }
+            // code 2（暫時無法定位）與 code 3（單次逾時）不提前失敗，持續等到 15 秒結束再決定送出最佳筆或逾時
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: LOCATION_SAMPLE_TIMEOUT_MS,
+            maximumAge: 0
+          }
+        );
+      } catch (_) {
+        finish({ ok: false, code: 'LOCATION_TIMEOUT' });
+      }
     });
   }
 
@@ -971,6 +1061,7 @@
   // ===== 核心打卡流程（流程一：方式一與方式二共用） =====
   async function handleScannedQr(qr) {
     state.pendingQr = qr;
+    state.pendingQrScannedAt = Date.now();
     var token = await getStoredToken();
 
     if (!token || state.reapplyMode) {
@@ -978,22 +1069,35 @@
       return;
     }
 
-    runPunchWithQr(qr);
+    return runPunchWithQr(qr);
+  }
+
+  function canRetryQrNow() {
+    return !!(
+      state.lastRetryFn &&
+      state.pendingQr &&
+      state.pendingQrScannedAt > 0 &&
+      Date.now() - state.pendingQrScannedAt <= RETRY_QR_WINDOW_MS
+    );
   }
 
   async function runPunchWithQr(qr, isRetry) {
     state.pendingQr = qr;
+    if (!state.pendingQrScannedAt) state.pendingQrScannedAt = Date.now();
     state.lastRetryFn = function () {
       return runPunchWithQr(qr, true);
     };
-    renderLoading(isRetry ? '正在確認位置…' : '正在確認位置與打卡…');
+    renderLoading('正在確認位置…');
 
     var loc;
     if (isRetry) {
-      var pair = await Promise.all([getLocationOnce(), delayMs(350)]);
+      var pair = await Promise.all([getLocationSampled(), delayMs(350)]);
       loc = pair[0];
     } else {
-      loc = await getLocationOnce();
+      loc = await getLocationSampled();
+    }
+    if (!loc || loc.code === 'CANCELLED') {
+      return;
     }
     if (!loc.ok) {
       renderP3({
@@ -1004,6 +1108,7 @@
       return;
     }
 
+    var sampledAccuracy = typeof loc.accuracy === 'number' && isFinite(loc.accuracy) ? loc.accuracy : null;
     var token = await getStoredToken();
     // 經緯度只送給伺服器計算距離，不保留在任何狀態或儲存空間
     var res = await callApi({
@@ -1019,12 +1124,16 @@
     loc = null;
 
     if (!res || !res.ok) {
-      var code = (res && res.code) || 'SERVER_ERROR';
+      var errPayload = res || { code: 'SERVER_ERROR' };
+      var code = errPayload.code || 'SERVER_ERROR';
       if (code === 'NOT_BOUND') {
         renderP4();
         return;
       }
-      renderP3(res || { code: 'SERVER_ERROR' });
+      if (code === 'LOW_ACCURACY' && sampledAccuracy !== null) {
+        errPayload.accuracy = sampledAccuracy;
+      }
+      renderP3(errPayload);
       return;
     }
 
@@ -1204,8 +1313,49 @@
       }
     } else if (code === 'LOW_ACCURACY') {
       reason = '定位訊號不夠準';
-      nextText = '請走到窗邊或室外再掃一次。';
-      btnLabel = '重新掃描';
+      var accVal =
+        err && typeof err.accuracy === 'number' && isFinite(err.accuracy)
+          ? Math.round(err.accuracy)
+          : (err && err.data && typeof err.data.accuracy === 'number' && isFinite(err.data.accuracy)
+              ? Math.round(err.data.accuracy)
+              : null);
+      if (accVal !== null) {
+        nextText = '目前誤差約 ' + accVal + ' 公尺。請走到窗邊或室外，再定位一次。';
+        if (accVal >= 500) {
+          nextText += '請打開 Wi-Fi（不用連上網路也可以），並確認手機已開啟「精確位置」。';
+        }
+      } else {
+        nextText = '請走到窗邊或室外，再定位一次。';
+      }
+      if (canRetryQrNow()) {
+        btnLabel = '再定位一次';
+        btnAction = function () {
+          if (canRetryQrNow()) {
+            state.lastRetryFn();
+          } else {
+            state.entryMode = 'app';
+            enterP1();
+          }
+        };
+      } else {
+        btnLabel = '重新掃描';
+      }
+    } else if (code === 'LOCATION_TIMEOUT') {
+      reason = '暫時取不到位置';
+      nextText = '請打開 Wi-Fi（不用連上網路也可以），走到窗邊或室外，再定位一次。';
+      if (canRetryQrNow()) {
+        btnLabel = '再定位一次';
+        btnAction = function () {
+          if (canRetryQrNow()) {
+            state.lastRetryFn();
+          } else {
+            state.entryMode = 'app';
+            enterP1();
+          }
+        };
+      } else {
+        btnLabel = '重新掃描';
+      }
     } else if (code === 'OUT_OF_RANGE') {
       var distText =
         err && err.data && err.data.distanceText
@@ -1451,17 +1601,21 @@
 
   async function submitBinding(isRetry) {
     if (!state.selectedStaffId || !state.pendingQr) return;
+    if (!state.pendingQrScannedAt) state.pendingQrScannedAt = Date.now();
     state.lastRetryFn = function () {
       return submitBinding(true);
     };
-    renderLoading(isRetry ? '正在確認位置…' : '正在確認位置並送出申請…');
+    renderLoading('正在確認位置…');
 
     var loc;
     if (isRetry) {
-      var pair = await Promise.all([getLocationOnce(), delayMs(350)]);
+      var pair = await Promise.all([getLocationSampled(), delayMs(350)]);
       loc = pair[0];
     } else {
-      loc = await getLocationOnce();
+      loc = await getLocationSampled();
+    }
+    if (!loc || loc.code === 'CANCELLED') {
+      return;
     }
     if (!loc.ok) {
       renderP3({
@@ -1472,6 +1626,7 @@
       return;
     }
 
+    var sampledAccuracy = typeof loc.accuracy === 'number' && isFinite(loc.accuracy) ? loc.accuracy : null;
     // 依 SPEC.md v1.3：若瀏覽器中已有通行碼，申請綁定時一定要一併送出
     var existingToken = await getStoredToken();
     var payload = {
@@ -1494,6 +1649,9 @@
     if (!res || !res.ok) {
       var errObj = res || { code: 'SERVER_ERROR' };
       errObj.isBinding = true;
+      if (errObj.code === 'LOW_ACCURACY' && sampledAccuracy !== null) {
+        errObj.accuracy = sampledAccuracy;
+      }
       renderP3(errObj);
       return;
     }
