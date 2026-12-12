@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>卡卡打卡 操作手冊</title>
+  <meta name="theme-color" content="#1E3A5F">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="./manual.css">
+</head>
+<body data-entry="manual">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="cat" viewBox="0 0 120 120">
+      <path d="M84 100 q24 -2 20 -28" fill="none" stroke="#3A3220" stroke-width="10" stroke-linecap="round"/>
+      <path d="M84 100 q24 -2 20 -28" fill="none" stroke="#FFC978" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="60" cy="95" rx="27" ry="20" fill="#FFC978" stroke="#3A3220" stroke-width="3"/>
+      <ellipse cx="60" cy="99" rx="15" ry="12" fill="#FFF3DC"/>
+      <path d="M24 46 L27 12 L52 30 Z" fill="#FFC978" stroke="#3A3220" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M96 46 L93 12 L68 30 Z" fill="#FFC978" stroke="#3A3220" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M31 37 L31 22 L44 31 Z" fill="#FFA8A0"/>
+      <path d="M89 37 L89 22 L76 31 Z" fill="#FFA8A0"/>
+      <ellipse cx="60" cy="53" rx="40" ry="32" fill="#FFC978" stroke="#3A3220" stroke-width="3"/>
+      <path d="M52 23 v8 M60 22 v10 M68 23 v8" stroke="#E0922E" stroke-width="3.5" stroke-linecap="round"/>
+      <ellipse cx="60" cy="63" rx="15" ry="10" fill="#FFF3DC"/>
+      <ellipse cx="33" cy="63" rx="7" ry="4.5" fill="#FF8F86" opacity=".65"/>
+      <ellipse cx="87" cy="63" rx="7" ry="4.5" fill="#FF8F86" opacity=".65"/>
+      <path d="M57 58 h6 l-3 3 z" fill="#3A3220" stroke="#3A3220" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M54 63 q3 4 6 0 q3 4 6 0" fill="none" stroke="#3A3220" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M21 57 l-11 -2 M21 63 l-11 2 M99 57 l11 -2 M99 63 l11 2" stroke="#3A3220" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="eyes-happy" viewBox="0 0 120 120">
+      <path d="M37 52 q7 -9 14 0 M69 52 q7 -9 14 0" fill="none" stroke="#3A3220" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="eyes-worry" viewBox="0 0 120 120">
+      <circle cx="44" cy="51" r="4.5" fill="#3A3220"/>
+      <circle cx="76" cy="51" r="4.5" fill="#3A3220"/>
+      <path d="M36 40 l12 -4 M84 40 l-12 -4" stroke="#3A3220" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M104 20 q-6 9 0 12 q6 -3 0 -12z" fill="#7CC4F2" stroke="#3E8BC4" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="eyes-dot" viewBox="0 0 120 120">
+      <circle cx="44" cy="50" r="4.8" fill="#3A3220"/>
+      <circle cx="76" cy="50" r="4.8" fill="#3A3220"/>
+      <circle cx="45.6" cy="48.4" r="1.6" fill="#fff"/>
+      <circle cx="77.6" cy="48.4" r="1.6" fill="#fff"/>
+    </symbol>
+  </svg>
+
+  <div class="admin-on">你是從後台打開的：深藍虛線框「管理者」提示只有你看得到，同仁看不到，列印時也不會印出來。</div>
+
+  <header class="cover">
+    <div class="cover-in">
+      <svg class="kaka" viewBox="0 0 120 120" style="width:64px;height:64px" aria-hidden="true">
+        <use href="#cat"/>
+        <use href="#eyes-happy"/>
+      </svg>
+      <div>
+        <h1>卡卡打卡 操作手冊</h1>
+        <p>掃 QR Code 打卡、看懂每個畫面、遇到問題怎麼辦</p>
+        <div class="ver">2026 年 12 月版・畫面為範本，資料都是虛構的</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="toc">
+    <div class="toc-in">
+      <nav aria-label="章節目錄">
+        <a href="#c1"><i>1</i>開始使用</a>
+        <a href="#c2"><i>2</i>每天打卡</a>
+        <a href="#c3"><i>3</i>看到這些畫面</a>
+        <a href="#c4"><i>4</i>打卡卡片</a>
+        <a href="#c5"><i>5</i>換手機・忘記打卡</a>
+        <a href="#c6"><i>6</i>隱私</a>
+        <a href="#c7"><i>7</i>常見問題</a>
+      </nav>
+      <label class="find">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <path d="M15 15l5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <input id="q" type="search" placeholder="找畫面，例如「定位」「停用」">
+      </label>
+    </div>
+  </div>
+
+  <main id="main">
+    <section class="chap" id="c1">
+      <header class="chap-h">
+        <span class="cno">1</span>
+        <div>
+          <h2>開始使用</h2>
+          <p>第一次使用：綁定你的手機（通常只要做一次）</p>
+        </div>
+      </header>
+      <div class="steps" id="c1-steps"></div>
+    </section>
+
+    <section class="chap" id="c2">
+      <header class="chap-h">
+        <span class="cno">2</span>
+        <div>
+          <h2>每天打卡</h2>
+          <p>掃 QR Code，看到綠色就完成</p>
+        </div>
+      </header>
+      <h3 class="sec">方式一：用手機相機掃（大家都用這個）</h3>
+      <div class="steps" id="c2-steps"></div>
+      <h3 class="sec">方式二：加入主畫面「卡卡打卡」App（想更快再用）</h3>
+      <div class="howto">
+        <div class="how">
+          <h4>iPhone（Safari）</h4>
+          <ol>
+            <li>用 Safari 打開打卡網址。</li>
+            <li>點下方的「分享」圖示 <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>（方框加向上箭頭）。</li>
+            <li>點「加入主畫面」，再點右上角「新增」。</li>
+          </ol>
+        </div>
+        <div class="how">
+          <h4>Android（Chrome）</h4>
+          <ol>
+            <li>用 Chrome 打開打卡網址。</li>
+            <li>點右上角的「⋮」選單。</li>
+            <li>點「加到主畫面」或「安裝應用程式」。</li>
+          </ol>
+        </div>
+        <div class="note">
+          <b>要知道：</b>主畫面 App 和瀏覽器是分開的。第一次用主畫面 App 掃描，會看到「這支手機還沒綁定」，請照第 1 章再申請一次（系統會當作更換手機），等管理者核准後，就可以用 App 打卡。<br>
+          用方式一的 iPhone，如果超過 7 天沒有打開打卡網站（例如放長假），綁定可能被清掉；又看到「這支手機還沒綁定」時，照第 1 章重新申請就好。用主畫面 App 沒有這個限制。
+        </div>
+        <div class="admin-tip">
+          <span class="at-badge">管理者</span>
+          <p>同仁改用 App 時，後台「今天」頁的待處理會出現一筆「更換手機」申請，手機描述常常和舊的一樣（例如都是 iPhone · Safari），這是正常的，確認本人後核准即可。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="chap" id="c3">
+      <header class="chap-h">
+        <span class="cno">3</span>
+        <div>
+          <h2>看到這些畫面代表什麼</h2>
+          <p>綠色成功、紅色失敗、橘色和紫色等管理者</p>
+        </div>
+      </header>
+      <p class="lead2">接電話時，可以說「請看手冊第 <span data-ref="fail-loc-ios"></span> 項」。每個項目標題前面的編號就是項目號碼。</p>
+      <div class="grp ok">
+        <h3 class="sec grp-t"><i></i>打卡成功<small>綠色：打卡已經記下來了</small></h3>
+        <div class="grid" id="c3-ok"></div>
+      </div>
+      <div class="grp bad">
+        <h3 class="sec grp-t"><i></i>打卡失敗<small>紅色：這次沒有打到卡，也不會留下紀錄</small></h3>
+        <div class="grid" id="c3-bad"></div>
+      </div>
+      <div class="grp bind">
+        <h3 class="sec grp-t"><i></i>綁定與換手機<small>第一次使用、換手機時會看到</small></h3>
+        <div class="grid" id="c3-bind"></div>
+      </div>
+      <div class="grp other">
+        <h3 class="sec grp-t"><i></i>其他畫面<small></small></h3>
+        <div class="grid" id="c3-other"></div>
+      </div>
+    </section>
+
+    <section class="chap" id="c4">
+      <header class="chap-h">
+        <span class="cno">4</span>
+        <div>
+          <h2>我的打卡卡片</h2>
+          <p>怎麼看、顏色代表什麼</p>
+        </div>
+      </header>
+      <div class="two">
+        <div id="c4-card"></div>
+        <div class="legend">
+          <h4>卡片上的顏色和記號</h4>
+          <ul>
+            <li><span class="sw" style="color:#B3261E;font-weight:700">08:12</span><div><b>紅字</b>：遲到或早退，「註」欄會寫「遲到」或「早退」。</div></li>
+            <li><span class="sw" style="color:#B3261E;font-weight:700">—</span><div><b>紅色「—」</b>：該打的卡沒有打到，「註」欄寫「缺卡」。忘記打卡請看第 5 章。</div></li>
+            <li><span class="sw">07:50*</span><div><b>時間加 *</b>：管理者幫你補登的時間，卡片下方會寫補登原因。</div></li>
+            <li><span class="sw"><span class="mini-pend" style="font-size:13px">待 07:52</span></span><div><b>黃色「待」</b>：這次打卡在等管理者核准，核准後會變成一般時間。</div></li>
+            <li><span class="sw" style="background:#ECE7DA;color:#5E5440">06 日</span><div><b>灰底「休」</b>：這天不用上班。</div></li>
+            <li><span class="sw" style="background:#F6D5D2;color:#7A2420">09 三</span><div><b>粉紅底</b>：放假日，「註」欄寫假日名稱。</div></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="chap" id="c5">
+      <header class="chap-h">
+        <span class="cno">5</span>
+        <div>
+          <h2>換手機、忘記打卡怎麼辦</h2>
+          <p></p>
+        </div>
+      </header>
+      <div class="two2">
+        <div class="box">
+          <h3>換新手機</h3>
+          <ol class="flow">
+            <li>在學校裡，用<b>新手機</b>的相機掃牆上的 QR Code。</li>
+            <li>按「現在綁定」，點你的名字。名字旁會寫「已綁定」，點下去，再按「是的，申請改用這支手機」。</li>
+            <li>送出後，等管理者核准。核准前，<b>舊手機還是可以打卡</b>，舊手機上會出現紫色提醒（見 <span data-ref="bind-swap-banner"></span>）。</li>
+            <li>核准後，舊手機就停用了（見 <span data-ref="fail-disabled"></span>）。</li>
+          </ol>
+          <div class="admin-tip">
+            <span class="at-badge">管理者</span>
+            <p>換手機申請在後台「今天」頁的待處理，會寫「舊手機：iPhone · Safari，最後打卡 12/7 16:58」，核准前請跟本人確認。</p>
+          </div>
+        </div>
+        <div class="box">
+          <h3>忘記打卡、手機沒電</h3>
+          <ol class="flow">
+            <li>告訴管理者哪一天、上班還是下班、實際時間。</li>
+            <li>填寫紙本<b>「打卡補登登記表」</b>，交給管理者。</li>
+            <li>管理者在系統補上後，你的打卡卡片上，那個時間後面會加 *，卡片下方會寫補登原因。</li>
+          </ol>
+          <div class="admin-tip">
+            <span class="at-badge">管理者</span>
+            <p>請到後台「打卡卡片」點那一天，按補登，原因寫清楚；紙本「打卡補登登記表」請由管理者保管。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chap" id="c6">
+      <header class="chap-h">
+        <span class="cno">6</span>
+        <div>
+          <h2>隱私說明</h2>
+          <p>只確認你在不在學校，不追蹤你在哪裡</p>
+        </div>
+      </header>
+      <div class="privacy">
+        <div class="pv pv-yes">
+          <h3>我們記錄</h3>
+          <ul>
+            <li>你的姓名</li>
+            <li>打卡時間</li>
+            <li>打卡時「是不是在學校範圍內」和距離</li>
+          </ul>
+        </div>
+        <div class="pv pv-no">
+          <h3>我們不收集</h3>
+          <ul>
+            <li>照片、人臉</li>
+            <li>手機號碼、通訊錄</li>
+            <li>你的位置只在打卡時確認（最多約 15 秒），確認後立即刪除，不會保存</li>
+            <li>系統不會在背景追蹤你的位置</li>
+          </ul>
+        </div>
+        <div class="pv pv-right">
+          <h3>你的權利</h3>
+          <ul>
+            <li>隨時可以在「我的打卡卡片」查看自己的紀錄</li>
+            <li>紀錄依《勞動基準法》第 30 條保存 5 年</li>
+          </ul>
+        </div>
+        <svg class="kaka pv-kaka" viewBox="0 0 120 120" style="width:84px;height:84px" aria-hidden="true">
+          <use href="#cat"/>
+          <use href="#eyes-dot"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="chap" id="c7">
+      <header class="chap-h">
+        <span class="cno">7</span>
+        <div>
+          <h2>常見問題</h2>
+          <p></p>
+        </div>
+      </header>
+      <div class="faq-empty">
+        <svg class="kaka" viewBox="0 0 120 120" style="width:64px;height:64px" aria-hidden="true">
+          <use href="#cat"/>
+          <use href="#eyes-worry"/>
+        </svg>
+        <div>
+          <b>常見問題整理中</b>
+          <p>之後會放同仁實際問過的問題和回答。</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="empty" hidden>找不到符合的畫面，換個字試試看。</div>
+  </main>
+
+  <script src="../app.js"></script>
+  <script src="./manual.js"></script>
+</body>
+</html>

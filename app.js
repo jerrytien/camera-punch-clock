@@ -21,6 +21,14 @@
   var elModalTitle = document.getElementById('modal-title');
   var elModalBody = document.getElementById('modal-body');
   var elModalActions = document.getElementById('modal-actions');
+  var manualMode =
+    (document.body && document.body.getAttribute('data-entry') === 'manual') ||
+    window.__PUNCH_CLOCK_MANUAL_MODE__ === true;
+  var manualOverrides = null;
+
+  function isManualMode() {
+    return manualMode;
+  }
 
   var state = {
     entryMode: document.body.getAttribute('data-entry') === 'url' ? 'url' : 'app',
@@ -46,6 +54,7 @@
 
   // ===== 環境與測試模式管理 =====
   function getTestApiUrl() {
+    if (isManualMode()) return '';
     try {
       var val = window.localStorage.getItem(TEST_API_URL_KEY) || '';
       return APPS_SCRIPT_URL_RE.test(val) ? val : '';
@@ -67,6 +76,7 @@
   }
 
   function syncTestBanner() {
+    if (isManualMode() || !elTestBanner) return;
     if (isTestMode()) {
       elTestBanner.classList.remove('hidden');
     } else {
@@ -74,20 +84,23 @@
     }
   }
 
-  btnExitTest.addEventListener('click', function () {
-    // 切回正式環境只移除測試網址設定，絕不刪除正式或測試的通行碼
-    try {
-      window.localStorage.removeItem(TEST_API_URL_KEY);
-    } catch (_) {}
-    syncTestBanner();
-    state.statusData = null;
-    state.pendingQr = null;
-    state.reapplyMode = false;
-    enterP1();
-  });
+  if (btnExitTest && !isManualMode()) {
+    btnExitTest.addEventListener('click', function () {
+      // 切回正式環境只移除測試網址設定，絕不刪除正式或測試的通行碼
+      try {
+        window.localStorage.removeItem(TEST_API_URL_KEY);
+      } catch (_) {}
+      syncTestBanner();
+      state.statusData = null;
+      state.pendingQr = null;
+      state.reapplyMode = false;
+      enterP1();
+    });
+  }
 
   // ===== 通行碼雙重儲存（localStorage + IndexedDB，正式與測試分開存放） =====
   function openTokenDb() {
+    if (isManualMode()) return Promise.resolve(null);
     return new Promise(function (resolve) {
       if (!('indexedDB' in window)) {
         resolve(null);
@@ -154,6 +167,7 @@
   }
 
   async function getStoredToken() {
+    if (isManualMode()) return '';
     var envName = getActiveEnvName();
     var lsKey = TOKEN_KEY_PREFIX + envName;
     try {
@@ -172,6 +186,7 @@
   }
 
   async function saveStoredToken(token) {
+    if (isManualMode()) return;
     var envName = getActiveEnvName();
     var lsKey = TOKEN_KEY_PREFIX + envName;
     try {
@@ -188,11 +203,19 @@
 
   // ===== 工具函式 =====
   function setTheme(theme) {
-    document.body.className = theme ? 'theme-' + theme : '';
-    elScreen.className = 'screen' + (theme ? ' ' + theme : '');
+    if (!isManualMode()) {
+      document.body.className = theme ? 'theme-' + theme : '';
+    }
+    if (elScreen) {
+      elScreen.className = 'screen' + (theme ? ' ' + theme : '');
+      if (isManualMode()) {
+        elScreen.setAttribute('data-theme', theme || '');
+      }
+    }
   }
 
   function stopLocationWatch() {
+    if (isManualMode()) return;
     if (state.geoSampleTimer !== null) {
       window.clearTimeout(state.geoSampleTimer);
       state.geoSampleTimer = null;
@@ -209,6 +232,7 @@
   }
 
   function clearTimersAndCamera() {
+    if (isManualMode()) return;
     if (state.autoReturnTimer) {
       window.clearTimeout(state.autoReturnTimer);
       state.autoReturnTimer = null;
@@ -224,6 +248,7 @@
   }
 
   function vibrate(pattern) {
+    if (isManualMode()) return;
     try {
       if (navigator && typeof navigator.vibrate === 'function') {
         navigator.vibrate(pattern);
@@ -232,6 +257,7 @@
   }
 
   function delayMs(ms) {
+    if (isManualMode()) return Promise.resolve();
     return new Promise(function (resolve) {
       setTimeout(resolve, ms);
     });
@@ -274,11 +300,17 @@
   }
 
   function isIOSDevice() {
+    if (isManualMode() && manualOverrides && typeof manualOverrides.isIOS === 'boolean') {
+      return manualOverrides.isIOS;
+    }
     var ua = navigator.userAgent || '';
     return /iPhone|iPad|iPod/i.test(ua);
   }
 
   function isStandaloneMode() {
+    if (isManualMode() && manualOverrides && typeof manualOverrides.isStandalone === 'boolean') {
+      return manualOverrides.isStandalone;
+    }
     try {
       if (window.navigator && window.navigator.standalone === true) return true;
       if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
@@ -287,6 +319,7 @@
   }
 
   function queryGeoPermissionState() {
+    if (isManualMode()) return Promise.resolve('unknown');
     return new Promise(function (resolve) {
       try {
         if (navigator.permissions && typeof navigator.permissions.query === 'function') {
@@ -405,6 +438,7 @@
   }
 
   function showModal(title, bodyText, buttons) {
+    if (isManualMode() || !elModalBackdrop) return;
     elModalTitle.textContent = title;
     elModalBody.textContent = bodyText;
     elModalActions.textContent = '';
@@ -589,6 +623,17 @@
       tr.appendChild(el('td', { className: 'note-col' + (d.noteRed ? ' r' : ''), text: d.note || '' }));
       tbody.appendChild(tr);
     });
+    if (card.omittedNote) {
+      tbody.appendChild(
+        el('tr', {}, [
+          el('td', {
+            colspan: '5',
+            style: 'color:#6B5D3A;font-family:var(--sans)',
+            text: card.omittedNote
+          })
+        ])
+      );
+    }
     table.appendChild(tbody);
 
     var cardBox = el('div', { className: 'mini-card' }, [
@@ -629,6 +674,9 @@
 
   // ===== API 呼叫（絕不快取、不印出請求內容） =====
   async function callApi(payload) {
+    if (isManualMode()) {
+      return { ok: false, code: 'MANUAL_MODE', message: '手冊模式不呼叫 API' };
+    }
     if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
       return { ok: false, code: 'NETWORK', message: '沒有網路，打卡沒有送出' };
     }
@@ -651,6 +699,9 @@
 
   // ===== 定位（v1.29：watchPosition 最多 15 秒多次取樣，誤差 <= 150m 立刻送出，絕不保存或顯示經緯度） =====
   function getLocationSampled() {
+    if (isManualMode()) {
+      return Promise.resolve({ ok: false, code: 'MANUAL_MODE' });
+    }
     if (typeof state.cancelActiveGeo === 'function') {
       var prevCancel = state.cancelActiveGeo;
       state.cancelActiveGeo = null;
@@ -768,6 +819,7 @@
 
   // ===== 相機與 QR 掃描引擎（BarcodeDetector 優先，不支援改用本地 jsQR） =====
   async function initBarcodeDetector() {
+    if (isManualMode()) return;
     if ('BarcodeDetector' in window) {
       try {
         var formats = await window.BarcodeDetector.getSupportedFormats();
@@ -818,6 +870,7 @@
   }
 
   function startCameraInto(videoEl, onDecoded, onError) {
+    if (isManualMode()) return;
     stopCamera();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       onError('unsupported');
@@ -889,6 +942,7 @@
 
   // ===== 畫面：P1 掃描（含 P7 紫色更換提醒） =====
   async function enterP1() {
+    if (isManualMode()) return;
     clearTimersAndCamera();
     setTheme('');
     syncTestBanner();
@@ -912,6 +966,37 @@
     }
 
     renderP1Screen();
+  }
+
+  function renderCameraFallbackInto(cameraArea) {
+    cameraArea.textContent = '';
+    var steps = isIOSDevice()
+      ? [
+          '打開 iPhone「設定」→「Safari」（或您使用的瀏覽器）→「相機」，選擇「允許」。',
+          '或直接改用 iPhone 內建相機掃描牆上 QR Code 並點開網址即可自動打卡。'
+        ]
+      : [
+          '點瀏覽器網址列左側圖示 →「權限」→ 開啟「相機」。',
+          '或直接改用手機內建相機掃描牆上 QR Code 並點開網址即可自動打卡。'
+        ];
+    cameraArea.appendChild(
+      el('div', { className: 'camera-fallback' }, [
+        el('b', { text: '需要相機權限才能掃描 QR Code' }),
+        el(
+          'ol',
+          null,
+          steps.map(function (s) {
+            return el('li', { text: s });
+          })
+        ),
+        el('button', {
+          className: 'btn bad',
+          type: 'button',
+          text: '我已開啟，再試一次',
+          onClick: renderP1Screen
+        })
+      ])
+    );
   }
 
   function renderP1Screen() {
@@ -960,13 +1045,18 @@
     // 相機觀景窗容器
     var cameraArea = el('div');
     var vf = el('div', { className: 'viewfinder' + (hasSwap ? ' compact' : '') });
-    var videoEl = el('video', {
-      playsinline: '',
-      'webkit-playsinline': '',
-      muted: '',
-      autoplay: ''
-    });
-    vf.appendChild(videoEl);
+    var videoEl = null;
+    if (isManualMode() && manualOverrides && manualOverrides.viewfinderSlot) {
+      vf.appendChild(manualOverrides.viewfinderSlot);
+    } else {
+      videoEl = el('video', {
+        playsinline: '',
+        'webkit-playsinline': '',
+        muted: '',
+        autoplay: ''
+      });
+      vf.appendChild(videoEl);
+    }
     vf.appendChild(el('div', { className: 'viewfinder-frame' }));
     cameraArea.appendChild(vf);
     elScreen.appendChild(cameraArea);
@@ -975,7 +1065,7 @@
     elScreen.appendChild(
       el('div', {
         className: 'who',
-        text: '掃描時會確認一次位置，確認後立即刪除，不會保存。'
+        text: '掃描時會確認你的位置（最多約 15 秒），確認後立即刪除，不會保存。'
       })
     );
 
@@ -1013,7 +1103,11 @@
       ])
     );
 
-    // 啟動相機
+    // 啟動相機（手冊模式若指定 cameraDenied 則直接畫權限被拒畫面，不開相機）
+    if (isManualMode() && manualOverrides && manualOverrides.cameraDenied) {
+      renderCameraFallbackInto(cameraArea);
+      return;
+    }
     startCameraInto(
       videoEl,
       function (rawText) {
@@ -1026,34 +1120,7 @@
         handleScannedQr(parsed);
       },
       function () {
-        cameraArea.textContent = '';
-        var steps = isIOSDevice()
-          ? [
-              '打開 iPhone「設定」→「Safari」（或您使用的瀏覽器）→「相機」，選擇「允許」。',
-              '或直接改用 iPhone 內建相機掃描牆上 QR Code 並點開網址即可自動打卡。'
-            ]
-          : [
-              '點瀏覽器網址列左側圖示 →「權限」→ 開啟「相機」。',
-              '或直接改用手機內建相機掃描牆上 QR Code 並點開網址即可自動打卡。'
-            ];
-        cameraArea.appendChild(
-          el('div', { className: 'camera-fallback' }, [
-            el('b', { text: '需要相機權限才能掃描 QR Code' }),
-            el(
-              'ol',
-              null,
-              steps.map(function (s) {
-                return el('li', { text: s });
-              })
-            ),
-            el('button', {
-              className: 'btn bad',
-              type: 'button',
-              text: '我已開啟，再試一次',
-              onClick: renderP1Screen
-            })
-          ])
-        );
+        renderCameraFallbackInto(cameraArea);
       }
     );
   }
@@ -1231,7 +1298,9 @@
           onClick: enterP1
         })
       );
-      state.autoReturnTimer = window.setTimeout(enterP1, 3000);
+      if (!isManualMode()) {
+        state.autoReturnTimer = window.setTimeout(enterP1, 3000);
+      }
     } else {
       // 方式一（內建相機開 /s）：停留在結果畫面，底部提供「再掃一次」與「我的打卡卡片」（SPEC §6.1、§6.5）
       elScreen.appendChild(infoDiv);
@@ -1834,8 +1903,74 @@
     );
   }
 
+  // ===== 手冊模式專用渲染介面（僅於手冊頁載入時開放；不改畫面內容與打卡邏輯） =====
+  function renderForManual(targetEl, spec) {
+    if (!isManualMode() || !targetEl || !spec) return;
+    var prevScreen = elScreen;
+    var prevEntryMode = state.entryMode;
+    var prevStatusData = state.statusData;
+    var prevRoster = state.roster;
+    var prevSelectedStaffId = state.selectedStaffId;
+    var prevPendingQr = state.pendingQr;
+    var prevPendingQrScannedAt = state.pendingQrScannedAt;
+    var prevLastRetryFn = state.lastRetryFn;
+    var prevReapplyMode = state.reapplyMode;
+    var prevOverrides = manualOverrides;
+
+    elScreen = targetEl;
+    manualOverrides = spec.overrides || null;
+    if (spec.entryMode) state.entryMode = spec.entryMode;
+    if ('statusData' in spec) state.statusData = spec.statusData;
+    if ('roster' in spec) state.roster = spec.roster;
+    if ('selectedStaffId' in spec) state.selectedStaffId = spec.selectedStaffId;
+    if ('reapplyMode' in spec) state.reapplyMode = !!spec.reapplyMode;
+    if (spec.canRetryQr) {
+      state.pendingQr = { site: 'DEMO', v: '1', k: 'demo' };
+      state.pendingQrScannedAt = Date.now();
+      state.lastRetryFn = function () {};
+    } else {
+      state.pendingQr = null;
+      state.pendingQrScannedAt = 0;
+      state.lastRetryFn = null;
+    }
+
+    try {
+      if (spec.screen === 'P1') {
+        renderP1Screen();
+      } else if (spec.screen === 'P2') {
+        renderP2(spec.data || {});
+      } else if (spec.screen === 'P3') {
+        renderP3(spec.data || {});
+      } else if (spec.screen === 'P4') {
+        renderP4();
+      } else if (spec.screen === 'P5') {
+        renderP5();
+      } else if (spec.screen === 'P6') {
+        renderP6(spec.data || {});
+      } else if (spec.screen === 'P8') {
+        renderP8(spec.data || {});
+      }
+      var btns = targetEl.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].setAttribute('tabindex', '-1');
+      }
+    } finally {
+      elScreen = prevScreen;
+      state.entryMode = prevEntryMode;
+      state.statusData = prevStatusData;
+      state.roster = prevRoster;
+      state.selectedStaffId = prevSelectedStaffId;
+      state.pendingQr = prevPendingQr;
+      state.pendingQrScannedAt = prevPendingQrScannedAt;
+      state.lastRetryFn = prevLastRetryFn;
+      state.reapplyMode = prevReapplyMode;
+      manualOverrides = prevOverrides;
+    }
+  }
+
   // ===== 啟動流程 =====
   async function boot() {
+    if (isManualMode()) return;
     syncTestBanner();
 
     if ('serviceWorker' in navigator && window.isSecureContext) {
@@ -1874,12 +2009,34 @@
     enterP1();
   }
 
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden && state.isScanning) {
-      stopCamera();
-    }
-  });
-  window.addEventListener('pagehide', clearTimersAndCamera);
-
-  boot();
+  if (isManualMode()) {
+    window.PunchClockManual = {
+      renderScreen: renderForManual,
+      isManualMode: isManualMode,
+      probeGuards: function () {
+        getTestApiUrl();
+        getStoredToken();
+        saveStoredToken('demo-probe');
+        openTokenDb();
+        callApi({ action: 'status' });
+        getLocationSampled();
+        queryGeoPermissionState();
+        initBarcodeDetector();
+        startCameraInto(null, function () {}, function () {});
+        enterP1();
+        vibrate(80);
+        delayMs(1000);
+        syncTestBanner();
+        showModal('t', 'b', []);
+      }
+    };
+  } else {
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && state.isScanning) {
+        stopCamera();
+      }
+    });
+    window.addEventListener('pagehide', clearTimersAndCamera);
+    boot();
+  }
 })();

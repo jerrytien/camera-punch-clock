@@ -1,4 +1,4 @@
-const CACHE_NAME = 'punch-clock-20261211-081048';
+const CACHE_NAME = 'punch-clock-20261212-112948';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,10 @@ const STATIC_ASSETS = [
   './manifest.webmanifest',
   './s/',
   './s/index.html',
+  './manual/',
+  './manual/index.html',
+  './manual/manual.css',
+  './manual/manual.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
