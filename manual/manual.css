@@ -577,6 +577,15 @@ main {
   text-align: center;
   color: var(--muted);
 }
+.manual-foot {
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.78;
+}
 
 .searching .chap {
   padding-top: 10px;

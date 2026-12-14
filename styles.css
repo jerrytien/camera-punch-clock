@@ -709,3 +709,12 @@ body.theme-warn { background: var(--warn-bg); }
   text-decoration: underline;
   cursor: pointer;
 }
+
+.copyright-mark {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  opacity: 0.72;
+  text-align: center;
+}

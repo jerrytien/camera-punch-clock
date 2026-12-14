@@ -670,6 +670,7 @@
         })
       ])
     );
+    elScreen.appendChild(el('div', { className: 'copyright-mark', text: '© JHTien' }));
   }
 
   // ===== API 呼叫（絕不快取、不印出請求內容） =====
@@ -1102,6 +1103,7 @@
         el('span', { className: 'mono', text: todaySummary })
       ])
     );
+    elScreen.appendChild(el('div', { className: 'copyright-mark', text: '© JHTien' }));
 
     // 啟動相機（手冊模式若指定 cameraDenied 則直接畫權限被拒畫面，不開相機）
     if (isManualMode() && manualOverrides && manualOverrides.cameraDenied) {
