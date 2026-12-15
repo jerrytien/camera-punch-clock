@@ -1794,8 +1794,19 @@
 
   // ===== 畫面：P5 選姓名 =====
   async function openP5() {
+    var qr = state.pendingQr;
+    if (!qr || !qr.site || !qr.v || !qr.k) {
+      state.entryMode = 'app';
+      enterP1();
+      return;
+    }
     renderLoading('讀取人員名單…');
-    var res = await callApi({ action: 'roster' });
+    var res = await callApi({
+      action: 'roster',
+      site: qr.site,
+      v: qr.v,
+      k: qr.k
+    });
     if (!res || !res.ok) {
       state.lastRetryFn = openP5;
       var rosterErr = !res || res.code === 'UNKNOWN' ? { code: 'NETWORK' } : res;
