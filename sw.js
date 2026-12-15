@@ -1,4 +1,4 @@
-const CACHE_NAME = 'punch-clock-20261214-204836';
+const CACHE_NAME = 'punch-clock-20261215-111958';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -8,10 +8,6 @@ const STATIC_ASSETS = [
   './manifest.webmanifest',
   './s/',
   './s/index.html',
-  './manual/',
-  './manual/index.html',
-  './manual/manual.css',
-  './manual/manual.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -35,7 +31,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key.startsWith('punch-clock-') && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     )
