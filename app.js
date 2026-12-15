@@ -1066,6 +1066,20 @@
     elScreen.appendChild(el('div', { className: 'title-md', text: message || '處理中…' }));
   }
 
+  // SPEC v1.44 / v1.47 #125：enterP1 與 handleScannedQr 共用的待確認通行碼接回流程
+  async function tryRecoverPendingToken() {
+    var pendingRec = readPendingTokenRecord();
+    if (!pendingRec || !pendingRec.token) return null;
+    var stPending = await callApi({ action: 'status', token: pendingRec.token });
+    if (stPending && stPending.ok && stPending.bound) {
+      await saveStoredToken(pendingRec.token);
+      clearPendingToken();
+      state.statusData = stPending;
+      return { token: pendingRec.token, status: stPending };
+    }
+    return null;
+  }
+
   // ===== 畫面：P1 掃描（含 P7 紫色更換提醒） =====
   async function enterP1() {
     if (isManualMode()) return;
@@ -1073,20 +1087,13 @@
     setTheme('');
     syncTestBanner();
 
-    // 查詢最新狀態（若有通行碼；v1.44 無正式通行碼但有待確認通行碼時先以它試著接回）
+    // 查詢最新狀態（若有通行碼；v1.44/v1.47 無正式通行碼但有待確認通行碼時先以它試著接回）
     var token = await getStoredToken();
     if (!token) {
-      var pendingRec = readPendingTokenRecord();
-      if (pendingRec && pendingRec.token) {
-        var stPending = await callApi({ action: 'status', token: pendingRec.token });
-        if (stPending && stPending.ok && stPending.bound) {
-          await saveStoredToken(pendingRec.token);
-          clearPendingToken();
-          token = pendingRec.token;
-          state.statusData = stPending;
-          renderP1Screen();
-          return;
-        }
+      var recovered = await tryRecoverPendingToken();
+      if (recovered) {
+        renderP1Screen();
+        return;
       }
     }
     if (token) {
@@ -1272,6 +1279,13 @@
     state.pendingQrScannedAt = Date.now();
     var token = await getStoredToken();
 
+    if (!token && !state.reapplyMode) {
+      var recovered = await tryRecoverPendingToken();
+      if (recovered) {
+        token = recovered.token;
+      }
+    }
+
     if (!token || state.reapplyMode) {
       renderP4();
       return;
@@ -1422,10 +1436,10 @@
 
     elScreen.appendChild(el('div', { className: 'spacer' }));
 
-    // SPEC v1.46 §6.5：P2 打卡問候語白色膠囊（放法 C：卡卡笑眼頭像 SVG＋一行問候，位於距離行與按鈕上方）
+    // SPEC v1.46 §6.5 / v1.47 #115：P2 打卡問候語白色膠囊（重複打卡 isDuplicate 時不顯示）
     var greetingText = '';
     try {
-      if (window.PunchClockGreeting && typeof window.PunchClockGreeting.pickPunchGreeting === 'function') {
+      if (!res.isDuplicate && window.PunchClockGreeting && typeof window.PunchClockGreeting.pickPunchGreeting === 'function') {
         greetingText = window.PunchClockGreeting.pickPunchGreeting({
           punchType: res.punchType,
           date: res.date,
@@ -1817,7 +1831,9 @@
       type: 'button',
       text: '送出申請',
       disabled: !state.selectedStaffId ? '' : null,
-      onClick: submitBinding
+      onClick: function () {
+        submitBinding(false);
+      }
     });
 
     if (state.roster.length === 0) {
