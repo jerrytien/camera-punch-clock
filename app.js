@@ -1422,6 +1422,50 @@
 
     elScreen.appendChild(el('div', { className: 'spacer' }));
 
+    // SPEC v1.46 §6.5：P2 打卡問候語白色膠囊（放法 C：卡卡笑眼頭像 SVG＋一行問候，位於距離行與按鈕上方）
+    var greetingText = '';
+    try {
+      if (window.PunchClockGreeting && typeof window.PunchClockGreeting.pickPunchGreeting === 'function') {
+        greetingText = window.PunchClockGreeting.pickPunchGreeting({
+          punchType: res.punchType,
+          date: res.date,
+          weekday: res.weekday,
+          earlyMinutes: res.earlyMinutes
+        });
+      }
+    } catch (_) {
+      greetingText = '';
+    }
+    if (greetingText) {
+      var greetingBox = el('div', { className: 'g-c' });
+      greetingBox.innerHTML =
+        '<svg class="kk" width="38" height="32" viewBox="18.5 3 83 70" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<g transform="scale(.1171875)" fill="#FFC978" stroke="#3A3220" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path stroke-width="23" d="M297 251Q320 161 358 63Q364 46 377 59Q421 97 477 165M667 215Q739 171 797 146Q811 139 811 159Q816 245 778 363"/>' +
+        '<path fill="#FFA8A0" stroke="none" d="M347 208L375 122Q397 140 427 178M704 242L769 211Q771 244 756 309"/>' +
+        '<path stroke-width="20" d="M252 348C265 212 453 116 626 183C751 231 820 368 768 484C720 592 572 630 427 580C318 542 244 456 252 348Z"/>' +
+        '<path stroke="none" fill="#FFB85B" d="M716 260C856 493 589 655 382 548C534 640 736 583 768 453Q795 351 716 260"/>' +
+        '<path fill="none" stroke="#E0922E" stroke-width="28" d="M513 175L497 231M572 182L553 249M627 202L611 260"/>' +
+        '<g transform="rotate(15 514 382)" stroke="none">' +
+        '<ellipse cx="514" cy="440" rx="122" ry="95" fill="#FFF3DC"/>' +
+        '<g fill="#FF8F86"><ellipse cx="329" cy="409" rx="46" ry="30"/><ellipse cx="699" cy="409" rx="46" ry="30"/></g>' +
+        '<path fill="#3A3220" d="M490 366Q482 353 514 354T538 366Q527 379 514 386Q501 379 490 366"/>' +
+        '</g>' +
+        '<path fill="none" stroke-width="16" d="M187 303L262 337M166 364L253 372M771 446L852 436M761 483L843 502"/>' +
+        '</g>' +
+        '<g transform="scale(.1171875)" fill="#FFC978" stroke="#3A3220" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">' +
+        '<g transform="rotate(15 514 382)">' +
+        '<path fill="none" stroke-width="23" d="M355 345C377 305 429 305 453 345M575 345C599 305 651 305 673 345"/>' +
+        '<path fill="#BE5045" stroke="none" d="M457 405Q514 410 514 382Q535 406 571 405Q561 521 514 521Q467 521 457 405"/>' +
+        '<path fill="#FF938A" stroke="none" d="M469 476C477 424 551 424 559 476Q546 521 514 521Q482 521 469 476"/>' +
+        '<path fill="none" stroke-width="12" d="M457 405C462 480 481 521 514 521S566 480 571 405M444 398C460 414 498 408 514 382C530 408 568 414 584 398"/>' +
+        '</g>' +
+        '</g>' +
+        '</svg>';
+      greetingBox.appendChild(el('span', { text: greetingText }));
+      elScreen.appendChild(greetingBox);
+    }
+
     var distLine =
       typeof res.distance === 'number' ? '在範圍內（距離 ' + res.distance + ' 公尺）' : '在範圍內';
     var infoDiv = el('div', { style: 'font-size:13px' }, [document.createTextNode(distLine)]);

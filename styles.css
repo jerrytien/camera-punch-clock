@@ -710,6 +710,25 @@ body.theme-warn { background: var(--warn-bg); }
   cursor: pointer;
 }
 
+/* P2 打卡問候語膠囊（SPEC v1.46 §6.5，對齊設計稿放法 C .g-c） */
+.g-c {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 10px;
+  padding: 6px 14px 6px 8px;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  font-size: 14px;
+  color: #1E3A5F;
+  width: max-content;
+  max-width: 100%;
+}
+
+.g-c .kk {
+  flex: none;
+}
+
 .copyright-mark {
   margin-top: 8px;
   font-size: 11px;
