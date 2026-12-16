@@ -1423,6 +1423,16 @@
       }
     }
 
+    if (res.showLateFirstHint === true) {
+      elScreen.appendChild(
+        el('div', {
+          className: 'early-hint late-first-hint',
+          style: 'color:var(--warn);font-weight:600;',
+          text: '今天第一次打卡已經過了上班時段，系統記為下班卡。如果你是現在才到，請告訴管理者補登上班時間。'
+        })
+      );
+    }
+
     if (res.isDuplicate && res.duplicateOfTime) {
       elScreen.appendChild(
         el('div', null, [
