@@ -499,7 +499,9 @@
           node.disabled = attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false;
         }
         else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') {
-          node.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
+          if (!isManualMode()) {
+            node.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
+          }
         } else if (attrs[k] !== null && attrs[k] !== undefined) {
           node.setAttribute(k, String(attrs[k]));
         }
@@ -689,6 +691,7 @@
   }
 
   function openBackfillApplyModal(card, dayObj, kind) {
+    if (isManualMode()) return;
     var existing = document.getElementById('bf-modal-backdrop');
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
@@ -846,6 +849,7 @@
   }
 
   function openBackfillPendingModal(card, dayObj, kind, req) {
+    if (isManualMode()) return;
     var existing = document.getElementById('bf-modal-backdrop');
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
@@ -968,6 +972,17 @@
     table.appendChild(thead);
 
     var tbody = el('tbody');
+    if (card.omittedTopNote) {
+      tbody.appendChild(
+        el('tr', {}, [
+          el('td', {
+            colspan: '5',
+            style: 'color:#6B5D3A;font-family:var(--sans)',
+            text: card.omittedTopNote
+          })
+        ])
+      );
+    }
     (card.days || []).forEach(function (d) {
       var inSlot = d.inSlot || {};
       var outSlot = d.outSlot || {};
@@ -1082,32 +1097,34 @@
       })
     );
 
-    var st = card.stats || {};
-    var summaryText =
-      '本月：應出勤 ' + (st.expectedDays || 0) + ' 天、已出勤 ' + (st.attendedDays || 0) +
-      ' 天、遲到 ' + (st.lateCount || 0) + ' 次、早退 ' + (st.earlyCount || 0) +
-      ' 次、缺卡 ' + (st.missingCount || 0) + ' 次。有疑問請直接找總務處補登。';
-    elScreen.appendChild(el('div', { className: 'p8-summary', text: summaryText }));
+    if (!card.compact) {
+      var st = card.stats || {};
+      var summaryText =
+        '本月：應出勤 ' + (st.expectedDays || 0) + ' 天、已出勤 ' + (st.attendedDays || 0) +
+        ' 天、遲到 ' + (st.lateCount || 0) + ' 次、早退 ' + (st.earlyCount || 0) +
+        ' 次、缺卡 ' + (st.missingCount || 0) + ' 次。有疑問請直接找總務處補登。';
+      elScreen.appendChild(el('div', { className: 'p8-summary', text: summaryText }));
 
-    if (card.makeupFootnotes && card.makeupFootnotes.length > 0) {
-      var fnBox = el('div', { className: 'p8-footnotes' });
-      card.makeupFootnotes.forEach(function (fn) {
-        fnBox.appendChild(el('div', { text: '* 補登：' + fn }));
-      });
-      elScreen.appendChild(fnBox);
+      if (card.makeupFootnotes && card.makeupFootnotes.length > 0) {
+        var fnBox = el('div', { className: 'p8-footnotes' });
+        card.makeupFootnotes.forEach(function (fn) {
+          fnBox.appendChild(el('div', { text: '* 補登：' + fn }));
+        });
+        elScreen.appendChild(fnBox);
+      }
+
+      elScreen.appendChild(
+        el('div', { className: 'p8-install-wrap' }, [
+          el('button', {
+            className: 'p8-install-link',
+            type: 'button',
+            text: '改用主畫面 App（選用）',
+            onClick: showHomeScreenGuideModal
+          })
+        ])
+      );
+      elScreen.appendChild(el('div', { className: 'copyright-mark', text: '© JHTien' }));
     }
-
-    elScreen.appendChild(
-      el('div', { className: 'p8-install-wrap' }, [
-        el('button', {
-          className: 'p8-install-link',
-          type: 'button',
-          text: '改用主畫面 App（選用）',
-          onClick: showHomeScreenGuideModal
-        })
-      ])
-    );
-    elScreen.appendChild(el('div', { className: 'copyright-mark', text: '© JHTien' }));
   }
 
   // ===== API 呼叫（絕不快取、不印出請求內容；v1.44 加 25 秒逾時與 NETWORK/UNKNOWN 分流） =====
@@ -1533,14 +1550,15 @@
       );
     }
 
-    // 頂部：姓名 · 日期 · 今天班別
+    // 頂部：姓名 · 日期 · 今天班別（SPEC v1.51：優先讀平的 staffName，退回 staff.name）
     var headerText = '';
-    if (st && st.bound && st.staff && st.today) {
+    var stStaffName = st ? st.staffName || (st.staff && st.staff.name) || '' : '';
+    if (st && st.bound && stStaffName && st.today) {
       var shiftText = st.today.isWorking && st.today.shift
         ? st.today.shift.name + ' ' + st.today.shift.startTime + '–' + st.today.shift.endTime
         : '今天沒有排班';
       headerText =
-        st.staff.name +
+        stStaffName +
         '　·　' +
         formatDisplayDate(st.today.date, st.today.weekday) +
         '　·　' +
@@ -2080,8 +2098,15 @@
       btnLabel = '重新掃描';
     }
 
-    elScreen.appendChild(el('div', { className: 'status-icon bad', text: '✕' }));
-    elScreen.appendChild(el('div', { className: 'title-lg', text: '這次沒有打卡成功' }));
+    var isUnknown = code === 'UNKNOWN';
+    var iconCls = isUnknown ? 'status-icon warn' : 'status-icon bad';
+    var iconText = isUnknown ? '?' : '✕';
+    var titleText = isUnknown
+      ? (err && err.isBinding ? '申請結果不確定' : '打卡結果不確定')
+      : '這次沒有打卡成功';
+
+    elScreen.appendChild(el('div', { className: iconCls, text: iconText }));
+    elScreen.appendChild(el('div', { className: 'title-lg', text: titleText }));
     elScreen.appendChild(el('div', { className: 'fail-reason', text: reason }));
     if (retryNotice) {
       elScreen.appendChild(el('div', { className: 'fail-retry-notice', text: retryNotice }));
@@ -2576,6 +2601,7 @@
     var prevPendingQrScannedAt = state.pendingQrScannedAt;
     var prevLastRetryFn = state.lastRetryFn;
     var prevReapplyMode = state.reapplyMode;
+    var prevP8ToastMsg = state.p8ToastMsg;
     var prevOverrides = manualOverrides;
 
     elScreen = targetEl;
@@ -2585,6 +2611,7 @@
     if ('roster' in spec) state.roster = spec.roster;
     if ('selectedStaffId' in spec) state.selectedStaffId = spec.selectedStaffId;
     if ('reapplyMode' in spec) state.reapplyMode = !!spec.reapplyMode;
+    state.p8ToastMsg = spec.p8ToastMsg || '';
     if (spec.canRetryQr) {
       state.pendingQr = { site: 'DEMO', v: '1', k: 'demo' };
       state.pendingQrScannedAt = Date.now();
@@ -2610,10 +2637,19 @@
         renderP6(spec.data || {});
       } else if (spec.screen === 'P8') {
         renderP8(spec.data || {});
+      } else if (spec.screen === 'BF_APPLY') {
+        renderManualBackfillApply(spec.data || {});
+      } else if (spec.screen === 'BF_PENDING') {
+        renderManualBackfillPending(spec.data || {});
       }
       var btns = targetEl.querySelectorAll('button');
       for (var i = 0; i < btns.length; i++) {
         btns[i].setAttribute('tabindex', '-1');
+      }
+      var inputs = targetEl.querySelectorAll('input');
+      for (var j = 0; j < inputs.length; j++) {
+        inputs[j].setAttribute('tabindex', '-1');
+        inputs[j].setAttribute('readonly', 'readonly');
       }
     } finally {
       elScreen = prevScreen;
@@ -2625,8 +2661,59 @@
       state.pendingQrScannedAt = prevPendingQrScannedAt;
       state.lastRetryFn = prevLastRetryFn;
       state.reapplyMode = prevReapplyMode;
+      state.p8ToastMsg = prevP8ToastMsg;
       manualOverrides = prevOverrides;
     }
+  }
+
+  function renderManualBackfillApply(d) {
+    setTheme('');
+    elScreen.textContent = '';
+    var wrap = el('div', { className: 'bf-sheet-wrap' });
+    var modal = el('div', { className: 'bf-modal' });
+    modal.appendChild(el('h3', { text: '申請補登　' + (d.dateLabel || '12/15（二）下班') }));
+    modal.appendChild(el('div', { className: 'bf-lab', text: '實際時間' }));
+    var timeInput = el('input', { className: 'bf-time-input', type: 'text', value: d.time || '16:35' });
+    timeInput.value = d.time || '16:35';
+    modal.appendChild(timeInput);
+    modal.appendChild(el('div', { className: 'bf-lab', text: '原因' }));
+    var opts = ['忘記打卡', '手機沒電或沒帶', '手機或網路問題', '其他'];
+    var sel = d.selectedReason || '忘記打卡';
+    opts.forEach(function (label) {
+      modal.appendChild(el('button', { className: label === sel ? 'bf-opt on' : 'bf-opt', type: 'button' }, [el('i'), document.createTextNode(label)]));
+    });
+    modal.appendChild(el('div', { className: 'bf-hint', text: '送出後由總務處核准' }));
+    modal.appendChild(el('div', { className: 'bf-btns' }, [
+      el('button', { className: 'bf-btn sec', type: 'button', text: '取消' }),
+      el('button', { className: 'bf-btn pri', type: 'button', text: '送出申請' })
+    ]));
+    wrap.appendChild(modal);
+    elScreen.appendChild(wrap);
+  }
+
+  function renderManualBackfillPending(d) {
+    setTheme('');
+    elScreen.textContent = '';
+    var wrap = el('div', { className: 'bf-sheet-wrap' });
+    var modal = el('div', { className: 'bf-modal' });
+    modal.appendChild(el('h3', { text: '補登申請　' + (d.dateLabel || '12/15（二）下班') }));
+    modal.appendChild(el('dl', { className: 'bf-dl' }, [
+      el('dt', { text: '狀態' }),
+      el('dd', null, [el('span', { className: 'bf-state', text: '待總務處核准' })]),
+      el('dt', { text: '實際時間' }),
+      el('dd', { className: 'mono', text: d.time || '16:35' }),
+      el('dt', { text: '原因' }),
+      el('dd', { text: d.reason || '忘記打卡' }),
+      el('dt', { text: '送出' }),
+      el('dd', { text: d.submittedAt || '12/16 08:00' })
+    ]));
+    modal.appendChild(el('div', { className: 'bf-err', text: '確定撤回這筆申請？再按一次確認撤回。' }));
+    modal.appendChild(el('div', { className: 'bf-btns' }, [
+      el('button', { className: 'bf-btn sec', type: 'button', text: '關閉' }),
+      el('button', { className: 'bf-btn warn', type: 'button', text: '確定撤回' })
+    ]));
+    wrap.appendChild(modal);
+    elScreen.appendChild(wrap);
   }
 
   // ===== 啟動流程 =====

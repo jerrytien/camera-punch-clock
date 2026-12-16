@@ -218,6 +218,23 @@
     }
   };
 
+  var DEMO_STATUS_OVERDUE = {
+    ok: true,
+    bound: true,
+    staffName: '王小明',
+    staff: { name: '王小明' },
+    backfillHint: 'overdue',
+    backfillMonth: '2026-12',
+    today: {
+      date: '2026-12-16',
+      weekday: '三',
+      isWorking: true,
+      shift: { name: '早班', startTime: '07:30', endTime: '16:30' },
+      clockIn: '07:55',
+      clockOut: ''
+    }
+  };
+
   var DEMO_CARD = {
     staffName: '王小明',
     year: 2026,
@@ -225,28 +242,70 @@
     yearMonth: '2026-12',
     minMonth: '2025-12',
     maxMonth: '2026-12',
+    omittedTopNote: '（1、2 日省略）',
     days: [
-      { dayPadded: '01', weekday: '二', shiftCode: '早', inDisplay: '07:52', outDisplay: '16:35', note: '' },
-      { dayPadded: '02', weekday: '三', shiftCode: '早', inDisplay: '07:48', outDisplay: '16:40', note: '' },
-      { dayPadded: '03', weekday: '四', shiftCode: '早', inDisplay: '08:12', inRed: true, outDisplay: '16:31', note: '遲到', noteRed: true },
-      { dayPadded: '04', weekday: '五', shiftCode: '早', inDisplay: '07:55', outDisplay: '15:42', outRed: true, note: '早退', noteRed: true },
-      { dayPadded: '05', weekday: '六', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
-      { dayPadded: '06', weekday: '日', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
-      { dayPadded: '07', weekday: '一', shiftCode: '早', inDisplay: '07:50*', outDisplay: '16:33', note: '補登' },
-      { dayPadded: '08', weekday: '二', shiftCode: '早', inDisplay: '07:51', outDisplay: '—', outRed: true, note: '缺卡', noteRed: true },
-      { dayPadded: '09', weekday: '三', rowStyle: 'hol', shiftCode: '', inDisplay: '', outDisplay: '', note: '校慶補假' },
-      { dayPadded: '10', weekday: '四', shiftCode: '早', inDisplay: '07:49', outDisplay: '16:30', note: '' },
-      { dayPadded: '11', weekday: '五', shiftCode: '早', inDisplay: '', pendingPunches: [{ time: '07:52' }], outDisplay: '', note: '' }
+      { date: '2026-12-03', dayPadded: '03', weekday: '四', shiftCode: '早', inDisplay: '08:12', inRed: true, outDisplay: '16:31', note: '遲到', noteRed: true },
+      { date: '2026-12-04', dayPadded: '04', weekday: '五', shiftCode: '早', inDisplay: '07:55', outDisplay: '15:42', outRed: true, note: '早退', noteRed: true },
+      { date: '2026-12-05', dayPadded: '05', weekday: '六', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
+      { date: '2026-12-06', dayPadded: '06', weekday: '日', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
+      { date: '2026-12-07', dayPadded: '07', weekday: '一', shiftCode: '早', inDisplay: '07:50*', outDisplay: '16:33', note: '補登' },
+      { date: '2026-12-08', dayPadded: '08', weekday: '二', shiftCode: '早', inDisplay: '07:51', outDisplay: '—', outRed: true, note: '缺卡 逾期', noteRed: true },
+      { date: '2026-12-09', dayPadded: '09', weekday: '三', shiftCode: '早', inDisplay: '07:48', outDisplay: '16:35*', note: '補登' },
+      { date: '2026-12-10', dayPadded: '10', weekday: '四', rowStyle: 'hol', shiftCode: '', inDisplay: '', outDisplay: '', note: '校慶補假' },
+      { date: '2026-12-11', dayPadded: '11', weekday: '五', shiftCode: '早', inDisplay: '', inSlot: { canApply: true }, outDisplay: '16:32', note: '缺卡', noteRed: true },
+      { date: '2026-12-12', dayPadded: '12', weekday: '六', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
+      { date: '2026-12-13', dayPadded: '13', weekday: '日', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
+      { date: '2026-12-14', dayPadded: '14', weekday: '一', shiftCode: '早', inDisplay: '07:49', outDisplay: '', outSlot: { pendingRequest: { id: 'BF-DEMO-1', time: '16:35', reasonType: '忘記打卡', submittedAt: '2026-12-15 08:10' } }, note: '缺卡', noteRed: true },
+      { date: '2026-12-15', dayPadded: '15', weekday: '二', shiftCode: '早', inDisplay: '07:52', outDisplay: '', outSlot: { canApply: true }, note: '缺卡', noteRed: true },
+      { date: '2026-12-16', dayPadded: '16', weekday: '三', shiftCode: '早', inDisplay: '07:55', outDisplay: '', note: '' }
     ],
-    omittedNote: '（12 日以後省略）',
+    omittedNote: '（17 日以後省略）',
+    rejectedRequests: [
+      { date: '2026-12-11', dateShort: '12/11', weekday: '五', kind: '上班', rejectReason: '時間填錯，請重新填寫' }
+    ],
     stats: {
-      expectedDays: 8,
-      attendedDays: 7,
+      expectedDays: 11,
+      attendedDays: 11,
       lateCount: 1,
       earlyCount: 1,
-      missingCount: 1
+      missingCount: 4
     },
-    makeupFootnotes: ['管理者 12/8 09:10（12/7 上班），原因：忘記打卡']
+    makeupFootnotes: [
+      '管理者 12/8 09:10（12/7 上班），原因：忘記打卡',
+      '員工申請、總務處核准 12/10 09:15（12/9 下班），原因：忘記打卡'
+    ]
+  };
+
+  var DEMO_CARD_51 = {
+    staffName: '王小明',
+    year: 2026,
+    month: 12,
+    yearMonth: '2026-12',
+    minMonth: '2025-12',
+    maxMonth: '2026-12',
+    compact: true,
+    omittedTopNote: '（1–13 日省略）',
+    days: [
+      { date: '2026-12-14', dayPadded: '14', weekday: '一', shiftCode: '早', inDisplay: '07:49', outDisplay: '16:34', note: '' },
+      { date: '2026-12-15', dayPadded: '15', weekday: '二', shiftCode: '早', inDisplay: '07:52', outDisplay: '', outSlot: { canApply: true }, note: '缺卡', noteRed: true },
+      { date: '2026-12-16', dayPadded: '16', weekday: '三', shiftCode: '早', inDisplay: '07:55', outDisplay: '', note: '' }
+    ]
+  };
+
+  var DEMO_CARD_53 = {
+    staffName: '王小明',
+    year: 2026,
+    month: 12,
+    yearMonth: '2026-12',
+    minMonth: '2025-12',
+    maxMonth: '2026-12',
+    compact: true,
+    omittedTopNote: '（1–13 日省略）',
+    days: [
+      { date: '2026-12-14', dayPadded: '14', weekday: '一', shiftCode: '早', inDisplay: '07:49', outDisplay: '16:34', note: '' },
+      { date: '2026-12-15', dayPadded: '15', weekday: '二', shiftCode: '早', inDisplay: '07:52', outDisplay: '', outSlot: { pendingRequest: { id: 'BF-DEMO-2', time: '16:35', reasonType: '忘記打卡', submittedAt: '2026-12-16 08:00' } }, note: '缺卡', noteRed: true },
+      { date: '2026-12-16', dayPadded: '16', weekday: '三', shiftCode: '早', inDisplay: '07:55', outDisplay: '', note: '' }
+    ]
   };
 
   // ===== 單一對照表：所有章節項目與穩定 ID（編號由此表自動計算，交叉參照自動同步） =====
@@ -473,17 +532,27 @@
       title: '不在範圍內',
       when: '你現在不在學校附近。',
       todo: '到學校後再掃一次。如果你明明在學校卻看到這個畫面，請告訴管理者。',
-      adminTip: '同仁人在學校卻一直出現，可能是手機定位飄掉；可以先請他走到窗邊再試，必要時到後台「打卡卡片」點那一天，按補登。',
+      adminTip: '同仁人在學校卻一直出現，可能是手機定位飄掉；可以先請他走到窗邊再試，必要時在後台「今天」頁點他的名字進打卡卡片，點那一天按補登。',
       spec: { screen: 'P3', entryMode: 'url', data: { code: 'OUT_OF_RANGE', data: { distanceText: '2.4 公里' } } }
     },
     {
       id: 'fail-network',
       chapter: 3,
       container: 'c3-bad',
-      title: '沒有網路',
-      when: '你的手機沒有網路，或系統暫時沒回應。',
+      title: '沒有網路，沒送出',
+      when: '按打卡時手機沒有網路，打卡還沒送出去。',
       todo: '確認行動數據或 Wi-Fi 有開，再按「重新送出」。',
       spec: { screen: 'P3', entryMode: 'url', data: { code: 'NETWORK' } }
+    },
+    {
+      id: 'fail-unknown',
+      chapter: 3,
+      noOverride: '3-13b',
+      container: 'c3-bad',
+      title: '不確定有沒有打上',
+      when: '打卡送出後才斷線，或系統太久沒回應。這時可能已經打上了。',
+      todo: '先按「看我的打卡卡片」，看有沒有這一次；沒有再重打一次。',
+      spec: { screen: 'P3', entryMode: 'url', data: { code: 'UNKNOWN' } }
     },
     {
       id: 'fail-disabled',
@@ -594,6 +663,70 @@
       spec: { screen: 'P8', entryMode: 'url', data: DEMO_CARD }
     },
 
+    // 第 3 章：漏打卡提醒（3-23～3-25）
+    {
+      id: 'fill-remind-apply',
+      chapter: 3,
+      container: 'c3-fill',
+      title: '提醒：你有漏打的卡',
+      when: '有漏打的卡，而且還在申請期限內。打卡完成畫面和 App 掃描畫面都會出現。',
+      todo: '點黃色提醒條打開打卡卡片，按紅框「＋補登」申請（見第 5 章）。',
+      spec: {
+        screen: 'P2',
+        entryMode: 'url',
+        data: {
+          title: '上班打卡完成',
+          punchType: '上班',
+          time: '07:55',
+          staffName: '王小明',
+          date: '2026-12-16',
+          weekday: '三',
+          distance: 23,
+          backfillHint: 'apply',
+          backfillMonth: '2026-12'
+        }
+      }
+    },
+    {
+      id: 'fill-remind-overdue',
+      chapter: 3,
+      container: 'c3-fill',
+      title: '提醒：你有逾期未補的卡',
+      when: '漏打的卡超過申請期限，還沒補。',
+      todo: '請到總務處登記。',
+      spec: {
+        screen: 'P1',
+        entryMode: 'app',
+        statusData: DEMO_STATUS_OVERDUE,
+        useWallViewfinder: true
+      }
+    },
+    {
+      id: 'fill-late-first',
+      chapter: 3,
+      container: 'c3-fill',
+      title: '下班打卡完成，多一行黃字',
+      when: '今天第一次打卡時，已經過了上班時段，系統記成下班卡。',
+      todo: '如果你是下午才到，記得到「我的打卡卡片」線上申請補上班時間。',
+      spec: {
+        screen: 'P2',
+        entryMode: 'url',
+        data: {
+          title: '下班打卡完成',
+          punchType: '下班',
+          time: '13:05',
+          staffName: '王小明',
+          date: '2026-12-16',
+          weekday: '三',
+          earlyMinutes: 205,
+          showLateFirstHint: true,
+          distance: 23,
+          backfillHint: 'apply',
+          backfillMonth: '2026-12'
+        }
+      }
+    },
+
     // 第 4 章：我的打卡卡片（4-1）
     {
       id: 'card-main',
@@ -603,13 +736,69 @@
       when: '在打卡結果畫面，或 App 首頁，按「我的打卡卡片」。',
       todo: '用「上月」「下月」切換，最多可以看到 12 個月前。只看得到你自己的；手機核准後才能看。',
       spec: { screen: 'P8', entryMode: 'url', data: DEMO_CARD }
+    },
+
+    // 第 5 章：線上申請補登（5-1～5-4）
+    {
+      id: 'bf-step-tap',
+      chapter: 5,
+      container: 'c5-steps',
+      title: '點紅框「＋補登」',
+      when: '打開「我的打卡卡片」，漏打的那一格是紅框。',
+      todo: '點那一格。',
+      spec: { screen: 'P8', entryMode: 'url', data: DEMO_CARD_51 }
+    },
+    {
+      id: 'bf-step-form',
+      chapter: 5,
+      container: 'c5-steps',
+      title: '填時間和原因',
+      when: '點了紅框之後。',
+      todo: '時間一開始是空白的，請填實際到校或離校的時間。原因四選一，選「其他」要打字（最多 50 字）。按「送出申請」。',
+      spec: {
+        screen: 'BF_APPLY',
+        entryMode: 'url',
+        data: { dateLabel: '12/15（二）下班', time: '16:35', selectedReason: '忘記打卡' }
+      }
+    },
+    {
+      id: 'bf-step-wait',
+      chapter: 5,
+      container: 'c5-steps',
+      title: '等總務處核准',
+      when: '送出之後，那一格變成黃色「待」。',
+      todo: '不用再做什麼。核准前仍算缺卡；核准後時間後面加 *。沒核准的話，卡片下方會寫理由。',
+      spec: {
+        screen: 'P8',
+        entryMode: 'url',
+        p8ToastMsg: '已送出，等總務處核准',
+        data: DEMO_CARD_53
+      }
+    },
+    {
+      id: 'bf-step-withdraw',
+      chapter: 5,
+      container: 'c5-steps',
+      title: '填錯了可以撤回',
+      when: '還沒核准前，點黃色「待」的那一格。',
+      todo: '按「撤回申請」，再按一次「確定撤回」。撤回後可以重新申請（期限內）。',
+      spec: {
+        screen: 'BF_PENDING',
+        entryMode: 'url',
+        data: { dateLabel: '12/15（二）下班', time: '16:35', reason: '忘記打卡', submittedAt: '12/16 08:00' }
+      }
     }
   ];
 
-  // 依章節自動計算編號（第 3 章補零為 3-01～3-22，其餘為 1-1、2-1、4-1）
+  // 依章節自動計算編號（第 3 章補零為 3-01～3-25，含 3-13b；其餘為 1-1、2-1、4-1、5-1）
   var chapterCounts = {};
   var idToNo = {};
   CHAPTER_ITEMS.forEach(function (item) {
+    if (item.noOverride) {
+      item.no = item.noOverride;
+      idToNo[item.id] = item.no;
+      return;
+    }
     var ch = item.chapter;
     chapterCounts[ch] = (chapterCounts[ch] || 0) + 1;
     var seq = chapterCounts[ch];
@@ -714,7 +903,23 @@
     return article;
   }
 
+  function syncPrintPhoneHeights() {
+    var wraps = document.querySelectorAll('.item-ph');
+    for (var i = 0; i < wraps.length; i++) {
+      var ph = wraps[i].querySelector('.ph');
+      if (!ph) continue;
+      var h = Math.ceil(Math.max(ph.offsetHeight || 0, ph.scrollHeight || 0));
+      if (h > 0) {
+        // 長手機圖（超過 min-height 760px，如 3-22、4-1）在實機 Chrome/Safari 列印字體行高會略增，
+        // 預留 80px（未縮放，縮放後約 9.7mm）避免 overflow:hidden 削到底邊框
+        var padded = h > 760 ? h + 80 : h;
+        wraps[i].style.setProperty('--ph-h', padded + 'px');
+      }
+    }
+  }
+
   function renderAllItems() {
+    var rowHosts = {};
     CHAPTER_ITEMS.forEach(function (item) {
       var host = document.getElementById(item.container);
       if (!host) return;
@@ -722,7 +927,17 @@
       if (item.container === 'c4-card') {
         host.parentNode.replaceChild(node, host);
       } else {
-        host.appendChild(node);
+        // 每兩項包成一個 .print-row（螢幕上 display:contents 零影響；列印時為獨立區塊，避免 Safari 切半）
+        var state = rowHosts[item.container];
+        if (!state || state.count >= 2) {
+          var row = document.createElement('div');
+          row.className = 'print-row';
+          host.appendChild(row);
+          state = { row: row, count: 0 };
+          rowHosts[item.container] = state;
+        }
+        state.row.appendChild(node);
+        state.count += 1;
       }
     });
 
@@ -734,6 +949,8 @@
         refs[i].textContent = idToNo[refId];
       }
     }
+
+    syncPrintPhoneHeights();
   }
 
   function filterItems(query) {
@@ -773,6 +990,21 @@
       q.addEventListener('input', function () {
         filterItems(q.value);
       });
+    }
+
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('beforeprint', syncPrintPhoneHeights);
+    }
+    if (typeof window.matchMedia === 'function') {
+      var printMql = window.matchMedia('print');
+      var onPrintMediaChange = function (e) {
+        if (e && e.matches) syncPrintPhoneHeights();
+      };
+      if (printMql && typeof printMql.addEventListener === 'function') {
+        printMql.addEventListener('change', onPrintMediaChange);
+      } else if (printMql && typeof printMql.addListener === 'function') {
+        printMql.addListener(onPrintMediaChange);
+      }
     }
   }
 

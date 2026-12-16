@@ -10,6 +10,9 @@ body {
   font-size: 15px;
   line-height: 1.6;
 }
+[hidden] {
+  display: none !important;
+}
 
 /* 從後台開啟時的頂端提示條（?from=admin 才顯示） */
 .admin-on {
@@ -203,6 +206,12 @@ main {
 .grp.bind .grp-t i {
   background: var(--warn);
 }
+.grp.fill .grp-t {
+  border-color: #E8C794;
+}
+.grp.fill .grp-t i {
+  background: #B98324;
+}
 
 /* 一個項目＝說明＋範本手機；同一排說明區等高（subgrid），手機上緣切齊 */
 .grid,
@@ -214,6 +223,9 @@ main {
 }
 .steps {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.print-row {
+  display: contents;
 }
 .item {
   scroll-margin-top: 64px;
@@ -327,8 +339,18 @@ main {
 .ph.theme-warn {
   background: var(--warn-bg);
 }
-.ph button {
+.ph button,
+.ph input {
   pointer-events: none;
+}
+.bf-sheet-wrap {
+  margin: -16px -20px -24px;
+  padding: 20px 14px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(31, 41, 55, 0.55);
 }
 .ph .early-hint {
   margin-left: auto;
@@ -488,6 +510,10 @@ main {
   gap: 22px;
   align-items: start;
 }
+.two > .item {
+  grid-row: auto;
+  grid-template-rows: auto auto;
+}
 .legend ul {
   list-style: none;
   margin: 0;
@@ -512,6 +538,96 @@ main {
   background: #FCFAF4;
   border: 1px solid #E6DDC4;
   color: #3A3220;
+}
+.legend .bf-add-btn,
+.legend .bf-pend-btn {
+  width: 68px;
+  line-height: 30px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+.paper {
+  margin-top: 16px;
+}
+.line-wrap {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 18px;
+  align-items: start;
+}
+.line-card {
+  border: 1px solid #D7E3DF;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  color: #23332E;
+  font-size: 14px;
+}
+.line-card header {
+  background: #D5EDE3;
+  color: #1F4D3F;
+  padding: 14px 12px;
+}
+.line-card header b {
+  display: block;
+  font-size: 17px;
+}
+.line-card .rows {
+  padding: 4px 12px;
+}
+.line-card .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #E2ECE8;
+}
+.line-card .row:last-child {
+  border-bottom: 0;
+}
+.line-card .row > b {
+  width: 66px;
+  flex: none;
+}
+.line-card .chips {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+}
+.line-card .chips span {
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #E7F5EF;
+  color: #1F6650;
+}
+.line-card .chips span.y {
+  background: #F0F1F4;
+  color: #4A5060;
+}
+.line-card footer {
+  border-top: 1px solid #E2ECE8;
+  padding: 10px 12px;
+  font-size: 13px;
+  display: grid;
+  gap: 6px;
+}
+.line-card footer p {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+}
+.line-note {
+  font-size: 13px;
+  color: var(--ink-2);
+  text-align: center;
+  margin: 6px 0 0;
+}
+@media screen and (min-width: 701px) {
+  #c5 .steps {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .two2 {
   display: grid;
@@ -596,6 +712,8 @@ main {
 .searching .howto,
 .searching .legend,
 .searching .two2,
+.searching .line-wrap,
+.searching .chap > .admin-tip,
 .searching .privacy,
 .searching .faq-empty {
   display: none;
@@ -626,6 +744,7 @@ main {
   .howto,
   .two,
   .two2,
+  .line-wrap,
   .privacy {
     grid-template-columns: 1fr;
   }
@@ -670,7 +789,7 @@ main {
   }
   main {
     max-width: none;
-    padding: 0;
+    padding: 0 4px 0 0;
   }
   .chap {
     padding-top: 0;
@@ -699,25 +818,54 @@ main {
     font-size: 13pt;
     margin: 4mm 0 2mm;
     break-after: avoid;
+    page-break-after: avoid;
   }
   .grid,
   .steps {
-    grid-template-columns: 1fr 1fr;
-    gap: 5mm 6mm;
-    align-items: start;
+    display: block;
+  }
+  .print-row {
+    display: block;
+    font-size: 0;
+    line-height: 0;
+    margin-bottom: 5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-row:last-child {
+    margin-bottom: 0;
   }
   .item {
-    display: flex;
+    --ph-s: 0.46;
+    display: block;
     grid-row: auto;
     grid-template-rows: none;
-    flex-direction: row;
-    gap: 3mm;
+    font-size: 0;
+    line-height: 0;
     break-inside: avoid;
-    align-items: flex-start;
+    page-break-inside: avoid;
+  }
+  .steps .item {
+    --ph-s: 0.4;
+  }
+  #c2 .steps .item {
+    --ph-s: 0.33;
+  }
+  .print-row > .item {
+    display: inline-block;
+    vertical-align: top;
+    width: calc(50% - 3mm);
+  }
+  .print-row > .item:first-child {
+    margin-right: 6mm;
   }
   .item-txt {
-    flex: 1;
-    min-width: 0;
+    display: inline-block;
+    vertical-align: top;
+    width: calc(100% - 375px * var(--ph-s) - 1px - 3mm);
+    margin-right: 3mm;
+    font-size: 10.5pt;
+    line-height: 1.6;
   }
   .item h4 {
     font-size: 12pt;
@@ -737,14 +885,24 @@ main {
     font-size: 10.5pt;
   }
   .item-ph {
-    zoom: 0.46;
+    zoom: 1;
+    --ph-h: 760px;
+    display: inline-block;
+    vertical-align: top;
+    position: relative;
+    overflow: hidden;
+    width: calc(375px * var(--ph-s) + 1px);
+    height: calc(var(--ph-h) * var(--ph-s) + 2px);
     margin-top: 0;
-    flex: none;
+  }
+  .item-ph > .ph {
+    transform: scale(var(--ph-s));
+    transform-origin: top left;
   }
   .steps .item-ph {
-    zoom: 0.4;
+    zoom: 1;
+    --ph-h: 700px;
     margin-top: 0;
-    flex: none;
   }
   .ph {
     box-shadow: none;
@@ -754,7 +912,7 @@ main {
     background: #6B7280;
   }
   #c2 .steps .item-ph {
-    zoom: 0.33;
+    zoom: 1;
   }
   #c2 .sec {
     margin-top: 3mm;
@@ -762,16 +920,45 @@ main {
   .grp {
     break-before: auto;
   }
+  .grp.bind,
+  .grp.fill {
+    break-before: page;
+    page-break-before: always;
+  }
+  #c5 {
+    break-before: page;
+    break-inside: auto;
+    margin-top: 0;
+  }
   .grp-t {
     break-after: avoid;
+    page-break-after: avoid;
   }
   .howto,
   .two,
   .two2,
+  .paper,
+  .line-wrap,
+  .line-card,
   .privacy,
   .legend,
   .box {
     break-inside: avoid;
+  }
+  .line-wrap {
+    display: block;
+  }
+  .line-card {
+    max-width: 80mm;
+    margin: 3mm auto 0;
+    font-size: 12px;
+  }
+  .line-card header b {
+    font-size: 14px;
+  }
+  .line-card .chips span,
+  .line-card footer {
+    font-size: 11px;
   }
   .pv-kaka {
     top: -40px;

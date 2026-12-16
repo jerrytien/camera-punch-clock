@@ -151,7 +151,7 @@
         <span class="cno">3</span>
         <div>
           <h2>看到這些畫面代表什麼</h2>
-          <p>綠色成功、紅色失敗、橘色和紫色等管理者</p>
+          <p>綠色成功、紅色失敗、橘色和紫色等管理者，黃色提醒你補登</p>
         </div>
       </header>
       <p class="lead2">接電話時，可以說「請看手冊第 <span data-ref="fail-loc-ios"></span> 項」。每個項目標題前面的編號就是項目號碼。</p>
@@ -160,7 +160,7 @@
         <div class="grid" id="c3-ok"></div>
       </div>
       <div class="grp bad">
-        <h3 class="sec grp-t"><i></i>打卡失敗<small>紅色：這次沒有打到卡，也不會留下紀錄</small></h3>
+        <h3 class="sec grp-t"><i></i>打卡失敗<small>紅色：這次沒有打到卡，也不會留下紀錄（<span data-ref="fail-unknown"></span> 要先查卡片）</small></h3>
         <div class="grid" id="c3-bad"></div>
       </div>
       <div class="grp bind">
@@ -170,6 +170,10 @@
       <div class="grp other">
         <h3 class="sec grp-t"><i></i>其他畫面<small></small></h3>
         <div class="grid" id="c3-other"></div>
+      </div>
+      <div class="grp fill">
+        <h3 class="sec grp-t"><i></i>漏打卡提醒<small>黃色：提醒你去申請補登</small></h3>
+        <div class="grid" id="c3-fill"></div>
       </div>
     </section>
 
@@ -187,11 +191,14 @@
           <h4>卡片上的顏色和記號</h4>
           <ul>
             <li><span class="sw" style="color:#B3261E;font-weight:700">08:12</span><div><b>紅字</b>：遲到或早退，「註」欄會寫「遲到」或「早退」。</div></li>
-            <li><span class="sw" style="color:#B3261E;font-weight:700">—</span><div><b>紅色「—」</b>：該打的卡沒有打到，「註」欄寫「缺卡」。忘記打卡請看第 5 章。</div></li>
-            <li><span class="sw">07:50*</span><div><b>時間加 *</b>：管理者幫你補登的時間，卡片下方會寫補登原因。</div></li>
-            <li><span class="sw"><span class="mini-pend" style="font-size:13px">待 07:52</span></span><div><b>黃色「待」</b>：這次打卡在等管理者核准，核准後會變成一般時間。</div></li>
+            <li><span class="sw">07:50*</span><div><b>時間加 *</b>：補登的時間（總務處幫你補，或你線上申請、總務處核准），卡片下方寫是誰補的和原因。</div></li>
+            <li><span class="sw"><span class="bf-add-btn">＋補登</span></span><div><b>紅框「＋補登」</b>：這一格漏打了，點它申請補登（缺卡後 3 天內，不含假日）。</div></li>
+            <li><span class="sw"><span class="bf-pend-btn">待 17:05</span></span><div><b>黃框「待」</b>：你的申請在等總務處核准，核准前仍算缺卡；點它可以看內容或撤回。</div></li>
+            <li><span class="sw"><span class="mini-pend" style="font-size:13px">待 07:52</span></span><div><b>小黃標「待」</b>：手機還沒核准時打的卡，管理者核准手機後會變成一般時間。</div></li>
+            <li><span class="sw" style="color:#B3261E;font-weight:700">—</span><div><b>紅色「—」</b>：沒打到卡。「註」寫「缺卡 逾期」代表超過申請期限，請到總務處登記。</div></li>
+            <li><span class="sw" style="color:#8E1D17;font-weight:700">✕</span><div><b>卡片下方紅框「✕ 未核准」</b>：框裡寫理由；期限內可以重新申請。</div></li>
             <li><span class="sw" style="background:#ECE7DA;color:#5E5440">06 日</span><div><b>灰底「休」</b>：這天不用上班。</div></li>
-            <li><span class="sw" style="background:#F6D5D2;color:#7A2420">09 三</span><div><b>粉紅底</b>：放假日，「註」欄寫假日名稱。</div></li>
+            <li><span class="sw" style="background:#F6D5D2;color:#7A2420">10 四</span><div><b>粉紅底</b>：放假日，「註」欄寫假日名稱。</div></li>
           </ul>
         </div>
       </div>
@@ -205,7 +212,26 @@
           <p></p>
         </div>
       </header>
-      <div class="two2">
+      <h3 class="sec">忘記打卡、手機沒電：在手機上申請補登</h3>
+      <p class="lead2">缺卡後 3 天內（不含假日；週末和國定假日不算，補班日要算）可以自己申請，由總務處核准。要用已經核准的手機。</p>
+      <div class="steps" id="c5-steps"></div>
+      <div class="admin-tip">
+        <span class="at-badge">管理者</span>
+        <p>同仁申請後會寄信給你。到後台「今天」頁的待處理按「核准」或「不核准」（不核准一定要寫理由）；核准後同仁卡片自動顯示 *。同一天同一種已有補登時不能核准，要先作廢舊的。待核准的格子在「打卡卡片」頁會標「補登待核准」。</p>
+      </div>
+      <div class="two2 paper">
+        <div class="box">
+          <h3>不能線上申請的時候</h3>
+          <p style="margin:0 0 6px">超過期限、手機還沒核准、沒有手機的人，照舊填紙本：</p>
+          <ol class="flow">
+            <li>填寫紙本<b>「打卡補登登記表」</b>，交給總務處。</li>
+            <li>總務處在系統補上後，你的打卡卡片上，那個時間後面會加 *，卡片下方會寫補登原因。</li>
+          </ol>
+          <div class="admin-tip">
+            <span class="at-badge">管理者</span>
+            <p>在後台「今天」頁點他的名字，直接進打卡卡片，點那一天按補登，原因寫清楚；紙本「打卡補登登記表」請由管理者保管。</p>
+          </div>
+        </div>
         <div class="box">
           <h3>換新手機</h3>
           <ol class="flow">
@@ -219,17 +245,27 @@
             <p>換手機申請在後台「今天」頁的待處理，會寫「舊手機：iPhone · Safari，最後打卡 12/7 16:58」，核准前請跟本人確認。</p>
           </div>
         </div>
+      </div>
+      <h3 class="sec">LINE 群組會提醒你</h3>
+      <div class="line-wrap">
         <div class="box">
-          <h3>忘記打卡、手機沒電</h3>
-          <ol class="flow">
-            <li>告訴管理者哪一天、上班還是下班、實際時間。</li>
-            <li>填寫紙本<b>「打卡補登登記表」</b>，交給管理者。</li>
-            <li>管理者在系統補上後，你的打卡卡片上，那個時間後面會加 *，卡片下方會寫補登原因。</li>
-          </ol>
-          <div class="admin-tip">
-            <span class="at-badge">管理者</span>
-            <p>請到後台「打卡卡片」點那一天，按補登，原因寫清楚；紙本「打卡補登登記表」請由管理者保管。</p>
+          <p style="margin:0 0 8px">系統每天上午約 10 點檢查今天的上班卡和昨天的上下班卡。有人漏打，LINE 工作群組會出現一張提醒卡片；10 點沒發出的話，12–13 點之間補發。</p>
+          <p style="margin:0">卡片只列姓名和漏的是哪張卡，不會發給個人。看到自己的名字，請用手機申請補登；請假的同仁照卡片下方的說明辦理。</p>
+        </div>
+        <div>
+          <div class="line-card">
+            <header><b>🐾 卡卡提醒你～</b>3 位同仁有卡還沒打</header>
+            <div class="rows">
+              <div class="row"><b>王小明</b><div class="chips"><span>今天 上班卡</span></div></div>
+              <div class="row"><b>林大文</b><div class="chips"><span class="y">昨天 12/15 下班卡</span></div></div>
+              <div class="row"><b>張美美</b><div class="chips"><span>今天 上班卡</span><span class="y">昨天 12/15 上班卡</span></div></div>
+            </div>
+            <footer>
+              <p><span>📝</span><b>忘打卡請在 3 天內（不含假日）用手機申請補登，逾期請到總務處登記。</b></p>
+              <p><span>🌴</span><span>請假請事先跟總務處登記；急病或緊急事故可請人代辦。</span></p>
+            </footer>
           </div>
+          <p class="line-note">示意圖・假名</p>
         </div>
       </div>
     </section>
@@ -249,7 +285,6 @@
             <li>你的姓名</li>
             <li>打卡時間</li>
             <li>打卡時「是不是在學校範圍內」和距離</li>
-            <li><b>漏打卡提醒</b>：如果你忘了打卡，系統會在每天上午 10 點左右，在工作 LINE 群組提醒（只寫姓名和哪一張卡沒打）</li>
           </ul>
         </div>
         <div class="pv pv-no">
@@ -259,6 +294,7 @@
             <li>手機號碼、通訊錄</li>
             <li>你的位置只在打卡時確認（最多約 15 秒），確認後立即刪除，不會保存</li>
             <li>系統不會在背景追蹤你的位置</li>
+            <li>你的 LINE 帳號資料。漏打卡提醒只發到工作群組，只列姓名和漏的是哪張卡，不發給個人</li>
           </ul>
         </div>
         <div class="pv pv-right">
@@ -299,6 +335,7 @@
     <footer class="manual-foot">© JHTien</footer>
   </main>
 
+  <script src="../greeting.js"></script>
   <script src="../app.js"></script>
   <script src="./manual.js"></script>
 </body>
