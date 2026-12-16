@@ -1,4 +1,4 @@
-const CACHE_NAME = 'punch-clock-20261216-090348';
+const CACHE_NAME = 'punch-clock-20261216-130235';
 const STATIC_ASSETS = [
   './',
   './index.html',
