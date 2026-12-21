@@ -1606,16 +1606,23 @@
       );
     }
 
-    // 底部：我的打卡卡片 + 今天已打的卡
-    var todaySummary = '今天：尚未打卡';
+    // 底部：我的打卡卡片 + 今天已打的卡（SPEC v1.53 §6.9：待核准手機不顯示其他打卡）
+    var isPendingDevice = !!(st && st.bound && st.deviceStatus === '待核准');
+    var todaySummary = isPendingDevice ? '這支手機今天還沒有打卡紀錄' : '今天：尚未打卡';
     if (st && st.bound && st.today) {
-      var parts = [];
-      if (st.today.clockIn) parts.push('上班 ' + st.today.clockIn);
-      if (st.today.clockOut) parts.push('下班 ' + st.today.clockOut);
-      if (parts.length > 0) {
-        todaySummary = parts.join('　');
-      } else if (st.today.pendingPunches && st.today.pendingPunches.length > 0) {
-        todaySummary = '待核准 ' + st.today.pendingPunches[0].time;
+      if (isPendingDevice) {
+        if (st.today.pendingPunches && st.today.pendingPunches.length > 0) {
+          todaySummary = '待核准 ' + st.today.pendingPunches[0].time;
+        }
+      } else {
+        var parts = [];
+        if (st.today.clockIn) parts.push('上班 ' + st.today.clockIn);
+        if (st.today.clockOut) parts.push('下班 ' + st.today.clockOut);
+        if (parts.length > 0) {
+          todaySummary = parts.join('　');
+        } else if (st.today.pendingPunches && st.today.pendingPunches.length > 0) {
+          todaySummary = '待核准 ' + st.today.pendingPunches[0].time;
+        }
       }
     }
 
@@ -1745,14 +1752,18 @@
       return;
     }
 
-    // 待核准手機打卡 → 顯示 P6 樣式（SPEC §6.2）
+    // 待核准手機打卡 → 顯示 P6 樣式（SPEC §6.2、v1.53 §6.9）
     if (res.isPendingBinding || res.status === '待核准') {
       renderP6({
         mode: 'pending_punch',
         staffName: res.staffName,
         punchType: res.punchType,
         time: res.time,
-        isUnscheduled: res.isUnscheduled
+        date: res.date,
+        isUnscheduled: res.isUnscheduled,
+        isDuplicate: !!res.isDuplicate,
+        punchRecorded: true,
+        punchId: res.punchId
       });
       return;
     }
@@ -2049,7 +2060,7 @@
       hideNoRecord = true;
       if (err && err.isBinding) {
         reason = '不確定申請有沒有送出';
-        nextText = '連線中斷了。按「重新送出」不會重複申請。';
+        nextText = '沒有收到完整的結果。按「重新送出」不會重複申請。';
         btnLabel = '重新送出';
         btnAction = function () {
           if (state.lastRetryFn) state.lastRetryFn();
@@ -2057,7 +2068,7 @@
         };
       } else {
         reason = '不確定有沒有打上';
-        nextText = '連線中斷了。請先到「我的打卡卡片」看看，沒有這次的紀錄再重打一次。';
+        nextText = '沒有收到完整的結果。請先到「我的打卡卡片」看看，沒有這次的紀錄再重打一次。手機還在等候核准的話，請告訴管理者幫忙確認，先不要重掃。';
         btnLabel = '看我的打卡卡片';
         btnAction = function () {
           openMyCard();
@@ -2367,7 +2378,8 @@
       lng: loc.lng,
       accuracy: loc.accuracy,
       deviceDesc: getSimplifiedDeviceDesc(),
-      pendingToken: pendingToken
+      pendingToken: pendingToken,
+      supportsApplyOnly: true
     };
     if (existingToken) {
       payload.token = existingToken;
@@ -2397,7 +2409,11 @@
       staffName: res.staffName,
       punchType: res.punchType,
       time: res.time,
-      isUnscheduled: res.isUnscheduled
+      date: res.date,
+      isUnscheduled: res.isUnscheduled,
+      isDuplicate: !!res.isDuplicate,
+      punchRecorded: res.punchRecorded,
+      punchId: res.punchId
     });
   }
 
@@ -2451,29 +2467,62 @@
       );
     }
 
-    var cardChildren = [
-      document.createTextNode('這次打卡已記錄：'),
-      el('b', {
-        className: 'mono',
-        text: (info.punchType || '上班') + ' ' + (info.time || '')
-      }),
-      el('br')
-    ];
-    if (info.isUnscheduled) {
-      cardChildren.push(
+    // SPEC v1.53 §6.9：沒有附卡的判斷為 punchRecorded === false；舊 API 無此欄位時看 punchId 是否為空
+    var hasPunch;
+    if (typeof info.punchRecorded === 'boolean') {
+      hasPunch = info.punchRecorded;
+    } else {
+      hasPunch = !!(info.punchId && String(info.punchId).trim());
+    }
+
+    var cardChildren;
+    if (!hasPunch) {
+      cardChildren = [
+        document.createTextNode('這次沒有新增打卡。'),
+        el('br'),
         el('span', {
-          style: 'color:var(--warn);font-weight:600',
-          text: '今天沒有排班，已記錄並通知管理者。'
+          style: 'color:var(--warn)',
+          text: '如果現在就要下班，請告訴管理者。'
+        })
+      ];
+    } else {
+      var timeLabel = info.time || '';
+      if (info.date && /^\d{4}-\d{2}-\d{2}$/.test(String(info.date))) {
+        var nowDt = new Date();
+        var todayLocal =
+          nowDt.getFullYear() +
+          '-' +
+          (nowDt.getMonth() + 1 < 10 ? '0' + (nowDt.getMonth() + 1) : nowDt.getMonth() + 1) +
+          '-' +
+          (nowDt.getDate() < 10 ? '0' + nowDt.getDate() : nowDt.getDate());
+        if (String(info.date) !== todayLocal) {
+          timeLabel = formatShortMD(info.date) + (timeLabel ? ' ' + timeLabel : '');
+        }
+      }
+      cardChildren = [
+        document.createTextNode('這次打卡已記錄：'),
+        el('b', {
+          className: 'mono',
+          text: timeLabel
         }),
         el('br')
+      ];
+      if (info.isUnscheduled) {
+        cardChildren.push(
+          el('span', {
+            style: 'color:var(--warn);font-weight:600',
+            text: '今天沒有排班，已記錄並通知管理者。'
+          }),
+          el('br')
+        );
+      }
+      cardChildren.push(
+        el('span', {
+          style: 'color:var(--warn)',
+          text: info.isDuplicate ? '這是重複打卡，不列入出勤計算。' : '核准後自動生效，不需要重新打卡。'
+        })
       );
     }
-    cardChildren.push(
-      el('span', {
-        style: 'color:var(--warn)',
-        text: '核准後自動生效，不需要重新打卡。'
-      })
-    );
     elScreen.appendChild(el('div', { className: 'info-card' }, cardChildren));
 
     elScreen.appendChild(el('div', { className: 'spacer' }));

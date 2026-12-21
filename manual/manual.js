@@ -350,7 +350,7 @@
       spec: {
         screen: 'P6',
         entryMode: 'url',
-        data: { mode: 'new_request', staffName: '王小明', punchType: '上班', time: '07:52' }
+        data: { mode: 'new_request', staffName: '王小明', punchType: '上班', time: '07:52', punchRecorded: true }
       }
     },
 
@@ -551,7 +551,7 @@
       container: 'c3-bad',
       title: '不確定有沒有打上',
       when: '打卡送出後才斷線，或系統太久沒回應。這時可能已經打上了。',
-      todo: '先按「看我的打卡卡片」，看有沒有這一次；沒有再重打一次。',
+      todo: '先按「看我的打卡卡片」，看有沒有這一次；沒有再重打一次。手機還在等候核准的話，請告訴管理者幫忙確認，先不要重掃。',
       spec: { screen: 'P3', entryMode: 'url', data: { code: 'UNKNOWN' } }
     },
     {
@@ -600,12 +600,12 @@
       container: 'c3-bind',
       title: '等待管理者核准',
       when: '你送出綁定申請後，或核准前打卡。',
-      todo: '打卡已經記下來了，管理者核准後自動生效，不用重打。',
+      todo: '打卡已經記下來了，管理者核准後自動生效，不用重打。如果你在上班後、還沒到下班時段就換手機，通常只會送出申請，不會新增打卡。',
       adminTip: '請到後台「今天」頁的待處理核准；核准後，他之前的待核准打卡會一起生效。',
       spec: {
         screen: 'P6',
         entryMode: 'url',
-        data: { mode: 'new_request', staffName: '王小明', punchType: '上班', time: '07:52' }
+        data: { mode: 'new_request', staffName: '王小明', punchType: '上班', time: '07:52', punchRecorded: true }
       }
     },
     {
