@@ -49,15 +49,15 @@
     wallGradSeq += 1;
     var gradId = 'wl-' + wallGradSeq;
     var qrGroupChildren = [
-      svgEl('rect', { x: 107.0, y: 152.0, width: 28.7, height: 28.7, fill: '#33414F' }),
+      svgEl('rect', { x: 107.0, y: 152.0, width: 28.7, height: 28.7, fill: '#073F36' }),
       svgEl('rect', { x: 111.1, y: 156.1, width: 20.5, height: 20.5, fill: '#fff' }),
-      svgEl('rect', { x: 115.2, y: 160.2, width: 12.3, height: 12.3, fill: '#33414F' }),
-      svgEl('rect', { x: 164.3, y: 152.0, width: 28.7, height: 28.7, fill: '#33414F' }),
+      svgEl('rect', { x: 115.2, y: 160.2, width: 12.3, height: 12.3, fill: '#073F36' }),
+      svgEl('rect', { x: 164.3, y: 152.0, width: 28.7, height: 28.7, fill: '#073F36' }),
       svgEl('rect', { x: 168.4, y: 156.1, width: 20.5, height: 20.5, fill: '#fff' }),
-      svgEl('rect', { x: 172.5, y: 160.2, width: 12.3, height: 12.3, fill: '#33414F' }),
-      svgEl('rect', { x: 107.0, y: 209.3, width: 28.7, height: 28.7, fill: '#33414F' }),
+      svgEl('rect', { x: 172.5, y: 160.2, width: 12.3, height: 12.3, fill: '#073F36' }),
+      svgEl('rect', { x: 107.0, y: 209.3, width: 28.7, height: 28.7, fill: '#073F36' }),
       svgEl('rect', { x: 111.1, y: 213.4, width: 20.5, height: 20.5, fill: '#fff' }),
-      svgEl('rect', { x: 115.2, y: 217.5, width: 12.3, height: 12.3, fill: '#33414F' })
+      svgEl('rect', { x: 115.2, y: 217.5, width: 12.3, height: 12.3, fill: '#073F36' })
     ];
     FAKE_QR_CELLS.forEach(function (pt) {
       qrGroupChildren.push(svgEl('rect', { x: pt[0], y: pt[1], width: 4.1, height: 4.1 }));
@@ -66,33 +66,38 @@
     var kids = [
       svgEl('defs', null, [
         svgEl('radialGradient', { id: gradId, cx: '50%', cy: '45%', r: '70%' }, [
-          svgEl('stop', { offset: '0', 'stop-color': '#F4EFE4' }),
-          svgEl('stop', { offset: '1', 'stop-color': '#DDD4C2' })
+          svgEl('stop', { offset: '0', 'stop-color': '#FAF7ED' }),
+          svgEl('stop', { offset: '1', 'stop-color': '#C1CFC4' })
         ])
       ]),
-      svgEl('rect', { x: -400, y: -400, width: 1100, height: 1300, fill: 'url(#' + gradId + ')' }),
-      svgEl('rect', { x: 59, y: 65, width: 190, height: 290, rx: 4, fill: 'rgba(60,45,20,.12)' }),
+      svgEl('rect', { x: -400, y: -400, width: 1100, height: 1300, fill: '#E7EBDF' }),
+      svgEl('rect', { class: 'wall-shade', x: -400, y: -400, width: 1100, height: 1300, fill: 'url(#' + gradId + ')' }),
+      svgEl('rect', { x: 59, y: 65, width: 190, height: 290, rx: 4, fill: 'rgba(7,45,38,.12)' }),
       svgEl('rect', { x: 55, y: 60, width: 190, height: 290, rx: 4, fill: '#fff' }),
       svgEl('rect', { x: 60, y: 52, width: 34, height: 13, fill: 'rgba(255,224,138,.75)', transform: 'rotate(-12 77 58)' }),
       svgEl('rect', { x: 206, y: 52, width: 34, height: 13, fill: 'rgba(255,224,138,.75)', transform: 'rotate(10 223 58)' }),
-      svgEl('text', { x: 150, y: 96, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 900, 'letter-spacing': 3, fill: '#1E3A5F', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '卡卡打卡' }),
-      svgEl('text', { x: 150, y: 110, 'text-anchor': 'middle', 'font-size': 7.5, 'letter-spacing': 2, fill: '#4A5B73', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '校園手機打卡系統' }),
-      svgEl('rect', { x: 84, y: 117, width: 132, height: 15, rx: 7.5, fill: '#FFF4DE', stroke: '#1E3A5F', 'stroke-width': 0.8 }),
-      svgEl('text', { x: 150, y: 127.6, 'text-anchor': 'middle', 'font-size': 7.2, 'font-weight': 700, fill: '#1E3A5F', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '○○國小｜現場打卡 QR Code' }),
-      svgEl('rect', { x: 100, y: 145, width: 100, height: 100, rx: 6, fill: '#fff', stroke: '#1E3A5F', 'stroke-width': 1.2 }),
-      svgEl('g', { fill: '#5A6676' }, qrGroupChildren),
-      svgEl('text', { x: 150, y: 258, 'text-anchor': 'middle', 'font-size': 7, fill: '#6C7787', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '（示意，不是真的 QR Code）' }),
-      svgEl('svg', { x: 206, y: 64, width: 36, height: 36, viewBox: '0 0 120 120' }, [
-        svgEl('use', { href: '#cat' }),
-        svgEl('use', { href: '#eyes-happy' })
+      // 標誌左緣在 4.8，固定中英文標題右緣在 355.2，整列以白紙中心 x=150 對齊。
+      svgEl('g', { transform: 'translate(150 82) scale(0.45) translate(-180 -32)', fill: '#073F36' }, [
+        document.querySelector('.rhythm-mark').cloneNode(true),
+        svgEl('text', { x: 74, y: 50, textLength: 281.2, lengthAdjust: 'spacingAndGlyphs', 'font-size': 50, 'font-weight': 900, 'letter-spacing': 6, text: '時序' }, [
+          svgEl('tspan', { 'font-size': 32, 'font-weight': 700, 'letter-spacing': 0, text: ' In Rhythm' })
+        ])
       ]),
-      svgEl('text', { x: 72, y: 290, 'font-size': 8, 'font-weight': 700, fill: '#1E3A5F', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '打卡怎麼用' }),
-      svgEl('g', { fill: '#D5DAE1' }, [
+      svgEl('path', { d: 'M96 106h20 M184 106h20', stroke: '#739186', 'stroke-width': 0.8 }),
+      svgEl('text', { x: 150, y: 109, 'text-anchor': 'middle', 'font-size': 7.5, 'font-weight': 600, 'letter-spacing': 2.5, fill: '#36594F', text: '手機打卡系統' }),
+      svgEl('rect', { x: 84, y: 117, width: 132, height: 15, rx: 7.5, fill: '#FAF7ED', stroke: '#073F36', 'stroke-width': 0.8 }),
+      svgEl('text', { x: 150, y: 127.6, 'text-anchor': 'middle', 'font-size': 7.2, 'font-weight': 700, fill: '#073F36', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '○○國小｜現場打卡 QR Code' }),
+      svgEl('rect', { x: 100, y: 145, width: 100, height: 100, rx: 6, fill: '#fff', stroke: '#073F36', 'stroke-width': 1.2 }),
+      svgEl('g', { fill: '#36594F' }, qrGroupChildren),
+      svgEl('text', { x: 150, y: 258, 'text-anchor': 'middle', 'font-size': 7, fill: '#4B655C', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '（示意，不是真的 QR Code）' }),
+      svgEl('path', { d: 'M72 274h156', stroke: '#073F36', 'stroke-width': 1 }),
+      svgEl('text', { x: 72, y: 290, 'font-size': 8, 'font-weight': 700, fill: '#073F36', 'font-family': 'PingFang TC,Noto Sans TC,sans-serif', text: '打卡怎麼用' }),
+      svgEl('g', { fill: '#C1CFC4' }, [
         svgEl('rect', { x: 72, y: 297, width: 150, height: 3.5, rx: 1.5 }),
         svgEl('rect', { x: 72, y: 307, width: 132, height: 3.5, rx: 1.5 }),
         svgEl('rect', { x: 72, y: 317, width: 141, height: 3.5, rx: 1.5 })
       ]),
-      svgEl('g', { fill: '#E6E9EE' }, [
+      svgEl('g', { fill: '#E7EBDF' }, [
         svgEl('rect', { x: 72, y: 329, width: 156, height: 2.5, rx: 1 }),
         svgEl('rect', { x: 72, y: 336, width: 120, height: 2.5, rx: 1 })
       ])
@@ -137,7 +142,7 @@
       var link = document.createElement('div');
       link.className = 'cam-link';
       var b = document.createElement('b');
-      b.textContent = '卡卡打卡';
+      b.textContent = '時序';
       var s = document.createElement('span');
       s.textContent = '點一下打開網址';
       link.appendChild(b);
@@ -317,7 +322,7 @@
       container: 'c1-steps',
       title: '用手機相機掃牆上的 QR Code',
       when: '第一次使用。',
-      todo: '請在學校裡，打開手機內建的相機，對準牆上的 QR Code，點跳出來的「卡卡打卡」網址。第一次會問能不能使用你的位置，請按「允許」。',
+      todo: '請在學校裡，打開手機內建的相機，對準牆上的 QR Code，點跳出來的「時序」網址。第一次會問能不能使用你的位置，請按「允許」。',
       nativeCam: { showLinkBanner: true }
     },
     {
@@ -370,7 +375,7 @@
       container: 'c2-steps',
       title: '點跳出來的網址',
       when: '相機認出 QR Code 後。',
-      todo: '點畫面上的「卡卡打卡」網址，接著會自動確認位置、打卡，不用再按別的。如果問能不能使用你的位置，請按「允許」。',
+      todo: '點畫面上的「時序」網址，接著會自動確認位置、打卡，不用再按別的。如果問能不能使用你的位置，請按「允許」。',
       nativeCam: { showLinkBanner: true }
     },
     {
@@ -379,7 +384,7 @@
       container: 'c2-steps',
       title: '看到綠色就完成',
       when: '打卡成功。',
-      todo: '看到綠色大勾勾就好了，直接關掉。看到紅色，請看第 3 章。',
+      todo: '看到深綠色畫面和大勾勾就好了，直接關掉。看到紅色，請看第 3 章。',
       spec: {
         screen: 'P2',
         entryMode: 'url',
@@ -394,7 +399,7 @@
       container: 'c3-ok',
       title: '上班打卡完成',
       when: '上班掃 QR Code，一切正常。',
-      todo: '看到綠色大勾勾就完成了，直接關掉就好。',
+      todo: '看到深綠色畫面和大勾勾就完成了，直接關掉就好。',
       spec: {
         screen: 'P2',
         entryMode: 'url',
@@ -407,7 +412,7 @@
       container: 'c3-ok',
       title: '下班打卡完成',
       when: '下班掃 QR Code，一切正常。',
-      todo: '看到綠色大勾勾就完成了。',
+      todo: '看到深綠色畫面和大勾勾就完成了。',
       spec: {
         screen: 'P2',
         entryMode: 'url',
@@ -485,7 +490,7 @@
       container: 'c3-bad',
       title: '定位權限被關（iPhone）',
       when: '你的 iPhone 或 Safari 不讓網頁知道位置。',
-      todo: '照畫面上的兩層設定一步一步打開，打開後按「我已開啟，再試一次」。',
+      todo: '照畫面上的兩層設定一步一步打開，打開後按「我已開啟，再試一次」。如果還是不行，按鈕會變成「重新掃描」，照畫面說明再掃一次 QR Code。',
       spec: {
         screen: 'P3',
         entryMode: 'url',
@@ -499,7 +504,7 @@
       container: 'c3-bad',
       title: '定位權限被關（Android）',
       when: '你的 Android 手機或 Chrome 不讓網頁知道位置。',
-      todo: '照畫面上的兩層設定一步一步打開，打開後按「我已開啟，再試一次」。',
+      todo: '照畫面上的兩層設定一步一步打開，打開後按「我已開啟，再試一次」。如果還是不行，按鈕會變成「重新掃描」，照畫面說明再掃一次 QR Code。',
       spec: {
         screen: 'P3',
         entryMode: 'url',
@@ -513,7 +518,7 @@
       container: 'c3-bad',
       title: '定位訊號不夠準',
       when: '你在室內深處或沒開 Wi-Fi，位置抓得不準。',
-      todo: '走到窗邊或室外，打開 Wi-Fi（不用連上網路也可以），按「再定位一次」。',
+      todo: '走到窗邊或室外，打開 Wi-Fi（不用連上網路也可以），並確認手機已開啟「精確位置」，再按「再定位一次」。',
       spec: { screen: 'P3', entryMode: 'url', canRetryQr: true, data: { code: 'LOW_ACCURACY', accuracy: 620 } }
     },
     {
@@ -540,7 +545,7 @@
       chapter: 3,
       container: 'c3-bad',
       title: '沒有網路，沒送出',
-      when: '按打卡時手機沒有網路，打卡還沒送出去。',
+      when: '打卡時手機沒有網路，打卡還沒送出去。',
       todo: '確認行動數據或 Wi-Fi 有開，再按「重新送出」。',
       spec: { screen: 'P3', entryMode: 'url', data: { code: 'NETWORK' } }
     },
@@ -705,7 +710,7 @@
       id: 'fill-late-first',
       chapter: 3,
       container: 'c3-fill',
-      title: '下班打卡完成，多一行黃字',
+      title: '下班打卡完成，多一個淺黃提示框',
       when: '今天第一次打卡時，已經過了上班時段，系統記成下班卡。',
       todo: '如果你是下午才到，記得到「我的打卡卡片」線上申請補上班時間。',
       spec: {
@@ -754,7 +759,7 @@
       container: 'c5-steps',
       title: '填時間和原因',
       when: '點了紅框之後。',
-      todo: '時間一開始是空白的，請填實際到校或離校的時間。原因四選一，選「其他」要打字（最多 50 字）。按「送出申請」。',
+      todo: '時間一開始是空白的，請填實際到校或離校的時間。原因四選一，選「其他」要打字（最多 50 字）。按「送出申請」。（圖中是填好的樣子。）',
       spec: {
         screen: 'BF_APPLY',
         entryMode: 'url',
@@ -781,7 +786,7 @@
       container: 'c5-steps',
       title: '填錯了可以撤回',
       when: '還沒核准前，點黃色「待」的那一格。',
-      todo: '按「撤回申請」，再按一次「確定撤回」。撤回後可以重新申請（期限內）。',
+      todo: '按「撤回申請」，再按一次「確定撤回」。撤回後可以重新申請（期限內）。（圖中是按過「撤回申請」之後的畫面。）',
       spec: {
         screen: 'BF_PENDING',
         entryMode: 'url',
@@ -877,7 +882,7 @@
       var renderSpec = Object.assign({}, item.spec);
       if (renderSpec.useWallViewfinder) {
         renderSpec.overrides = Object.assign({}, renderSpec.overrides || {}, {
-          viewfinderSlot: createPosterWallSvg('73 118 154 154', false)
+          viewfinderSlot: createPosterWallSvg('73 115 154 154', false)
         });
       }
       window.PunchClockManual.renderScreen(screenEl, renderSpec);

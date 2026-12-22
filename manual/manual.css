@@ -1,5 +1,8 @@
 :root {
-  --paper: #F6EED9;
+  --paper: #FAF7ED;
+  --cream: #FFF6DF;
+  --divider: #C1CFC4;
+  --frame: #102F2A;
 }
 
 body {
@@ -17,8 +20,8 @@ body {
 /* 從後台開啟時的頂端提示條（?from=admin 才顯示） */
 .admin-on {
   display: none;
-  background: #24344D;
-  color: #fff;
+  background: var(--ink);
+  color: var(--cream);
   font-size: 13px;
   text-align: center;
   padding: 5px 10px;
@@ -29,8 +32,8 @@ body {
 
 /* 封面 */
 .cover {
-  background: linear-gradient(180deg, #FFF8EA, #F6EED9);
-  border-bottom: 1px solid #E6DDC4;
+  background: var(--paper);
+  border-bottom: 1px solid var(--divider);
 }
 .cover-in {
   max-width: 1180px;
@@ -40,8 +43,12 @@ body {
   align-items: center;
   gap: 14px;
 }
+.cover .rhythm-mark {
+  flex: none;
+}
 .cover h1 {
   margin: 0;
+  word-break: keep-all;
   font-size: 24px;
   line-height: 1.3;
 }
@@ -52,7 +59,7 @@ body {
 }
 .cover .ver {
   font-size: 13px;
-  color: #6B5D3A;
+  color: var(--muted);
 }
 
 /* 目錄列與搜尋 */
@@ -62,7 +69,7 @@ body {
   z-index: 20;
   background: #fff;
   border-bottom: 1px solid var(--line);
-  box-shadow: 0 2px 8px rgba(30, 58, 95, 0.05);
+  box-shadow: 0 2px 8px rgba(7, 45, 38, 0.05);
 }
 .toc-in {
   max-width: 1180px;
@@ -90,7 +97,7 @@ body {
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #F1F3F6;
+  background: var(--bg);
   white-space: nowrap;
 }
 .toc a i {
@@ -104,13 +111,19 @@ body {
   position: relative;
 }
 .find input {
-  width: 240px;
+  width: 288px;
   min-height: 38px;
-  border: 1.5px solid #C8D0DA;
+  border: 1.5px solid var(--line);
   border-radius: 10px;
   padding: 6px 10px 6px 32px;
+  color: var(--ink);
+  background: #fff;
   font: inherit;
   font-size: 15px;
+}
+.find input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 .find svg {
   position: absolute;
@@ -142,7 +155,7 @@ main {
   height: 42px;
   border-radius: 12px;
   background: var(--ink);
-  color: #fff;
+  color: var(--cream);
   font-family: var(--mono);
   font-size: 22px;
   font-weight: 700;
@@ -160,7 +173,8 @@ main {
   color: var(--ink-2);
   font-size: 14px;
 }
-.sec {
+/* 手機內的次要按鈕也用 sec，小標樣式只套在 h3。 */
+h3.sec {
   font-size: 18px;
   margin: 22px 0 10px;
 }
@@ -177,6 +191,7 @@ main {
   border-bottom: 2px solid var(--line);
 }
 .grp-t i {
+  flex: none;
   width: 12px;
   height: 12px;
   border-radius: 3px;
@@ -188,11 +203,8 @@ main {
   font-weight: 400;
   color: var(--muted);
 }
-.grp.ok .grp-t {
-  border-color: #A9D6BB;
-}
 .grp.ok .grp-t i {
-  background: var(--ok);
+  background: var(--ink);
 }
 .grp.bad .grp-t {
   border-color: #EBB3AD;
@@ -248,7 +260,7 @@ main {
   font-family: var(--mono);
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
+  color: var(--cream);
   background: var(--ink);
   border-radius: 6px;
   padding: 1px 7px;
@@ -258,16 +270,16 @@ main {
   font-size: 17px;
   line-height: 1.35;
 }
-.item dl {
+.item-txt dl {
   margin: 6px 0 0;
   font-size: 14px;
 }
-.item dt {
+.item-txt dt {
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
 }
-.item dd {
+.item-txt dd {
   margin: 0 0 4px;
   color: var(--ink);
 }
@@ -288,10 +300,10 @@ main {
   margin: 8px 0 2px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #EEF1F8;
-  border: 1.5px dashed #8C9BB8;
+  background: var(--paper);
+  border: 1.5px dashed var(--ink-2);
   font-size: 14px;
-  color: #24344D;
+  color: var(--ink);
   gap: 8px;
   align-items: flex-start;
 }
@@ -302,8 +314,8 @@ main {
   flex: none;
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
-  background: #24344D;
+  color: var(--cream);
+  background: var(--ink);
   border-radius: 6px;
   padding: 1px 7px;
   margin-top: 1px;
@@ -319,19 +331,19 @@ main {
   min-height: 760px;
   display: flex;
   flex-direction: column;
-  border: 9px solid #1F2937;
+  border: 9px solid var(--frame);
   border-radius: 38px;
   overflow: hidden;
-  box-shadow: 0 10px 26px rgba(31, 41, 55, 0.16);
+  box-shadow: 0 10px 26px rgba(7, 45, 38, 0.16);
   font-size: 15px;
   line-height: 1.55;
   color: var(--ink);
   font-family: var(--sans);
   text-align: center;
-  background: #fff;
+  background: var(--paper);
 }
 .ph.theme-ok {
-  background: var(--ok-bg);
+  background: var(--ink);
 }
 .ph.theme-bad {
   background: var(--bad-bg);
@@ -343,6 +355,12 @@ main {
 .ph input {
   pointer-events: none;
 }
+.ph > .screen {
+  flex: 1 0 auto;
+}
+.ph .bf-modal {
+  max-height: none;
+}
 .bf-sheet-wrap {
   margin: -16px -20px -24px;
   padding: 20px 14px;
@@ -350,11 +368,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(31, 41, 55, 0.55);
-}
-.ph .early-hint {
-  margin-left: auto;
-  margin-right: auto;
+  background: rgba(7, 45, 38, 0.55);
 }
 .ph-band {
   display: flex;
@@ -364,12 +378,13 @@ main {
   padding: 8px 10px;
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
-  background: repeating-linear-gradient(135deg, #3B4A5E 0 12px, #33414F 12px 24px);
+  color: var(--cream);
+  background-color: var(--ink);
+  background-image: repeating-linear-gradient(135deg, var(--ink-2) 0 12px, var(--ink) 12px 24px);
 }
 .ph-badge {
   background: #fff;
-  color: #33414F;
+  color: var(--ink);
   border-radius: 6px;
   padding: 0 7px;
   font-size: 13px;
@@ -377,8 +392,8 @@ main {
 .ph-foot {
   padding: 5px 10px;
   font-size: 13px;
-  color: #fff;
-  background: #3B4A5E;
+  color: var(--cream);
+  background: var(--ink-2);
 }
 .steps .ph {
   min-height: 700px;
@@ -391,15 +406,15 @@ main {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: #E8E1D2;
+  background: var(--bg);
 }
 .cam-top {
   display: flex;
   justify-content: space-between;
   padding: 4px 16px;
   font-size: 13px;
-  color: #E5E7EB;
-  background: #2B313C;
+  color: var(--cream);
+  background: var(--frame);
 }
 .cam-view {
   position: relative;
@@ -435,17 +450,17 @@ main {
   display: flex;
   justify-content: center;
   gap: 22px;
-  color: #D1D5DB;
+  color: var(--cream);
   font-size: 13px;
   padding: 7px 0 8px;
-  background: #2B313C;
+  background: var(--frame);
 }
 .cam-bar b {
-  color: #FFC978;
+  color: #D9AB51;
 }
 .ph .viewfinder {
-  background: #E8E1D2;
-  box-shadow: 0 0 0 1px rgba(30, 58, 95, 0.18);
+  background: var(--bg);
+  box-shadow: 0 0 0 1px rgba(7, 45, 38, 0.18);
 }
 .ph .viewfinder-frame {
   filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.55));
@@ -494,12 +509,12 @@ main {
 }
 .note {
   grid-column: 1 / -1;
-  background: #FFF8EA;
-  border: 1px solid #F1D9A8;
+  background: var(--paper);
+  border: 1px solid var(--divider);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 14px;
-  color: #5C4210;
+  color: var(--ink);
 }
 .howto .admin-tip {
   grid-column: 1 / -1;
@@ -524,7 +539,7 @@ main {
   gap: 12px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px dashed #E6DDC4;
+  border-bottom: 1px dashed var(--divider);
   font-size: 14px;
 }
 .sw {
@@ -546,6 +561,9 @@ main {
   margin: 0 auto;
   pointer-events: none;
 }
+.legend .mini-pend {
+  font-size: inherit;
+}
 .paper {
   margin-top: 16px;
 }
@@ -556,31 +574,42 @@ main {
   align-items: start;
 }
 .line-card {
-  border: 1px solid #D7E3DF;
-  border-radius: 16px;
+  max-width: 300px;
+  margin-inline: auto;
+  border-radius: 17px;
   overflow: hidden;
   background: #fff;
-  color: #23332E;
+  color: var(--ink);
   font-size: 14px;
 }
 .line-card header {
-  background: #D5EDE3;
-  color: #1F4D3F;
-  padding: 14px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--ink);
+  color: var(--cream);
+  padding: 16px 12px;
+  font-size: 13px;
+  line-height: 19px;
+}
+.line-card header svg {
+  flex: none;
 }
 .line-card header b {
   display: block;
-  font-size: 17px;
+  font-size: 19px;
+  line-height: 27px;
+  margin-bottom: 4px;
 }
 .line-card .rows {
-  padding: 4px 12px;
+  padding: 0 12px;
 }
 .line-card .row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid #E2ECE8;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--divider);
 }
 .line-card .row:last-child {
   border-bottom: 0;
@@ -588,35 +617,38 @@ main {
 .line-card .row > b {
   width: 66px;
   flex: none;
+  font-size: 16px;
+  line-height: 23px;
 }
 .line-card .chips {
   flex: 1;
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 .line-card .chips span {
   border-radius: 6px;
-  padding: 4px 8px;
+  padding: 5px 4px 5px 8px;
   font-size: 13px;
+  line-height: 19px;
   font-weight: 700;
-  background: #E7F5EF;
-  color: #1F6650;
+  background: var(--bg);
 }
 .line-card .chips span.y {
-  background: #F0F1F4;
-  color: #4A5060;
+  background: var(--paper);
+  color: #805C20;
 }
 .line-card footer {
-  border-top: 1px solid #E2ECE8;
-  padding: 10px 12px;
-  font-size: 13px;
+  padding: 14px;
+  background: var(--paper);
+  line-height: 20px;
   display: grid;
-  gap: 6px;
+  gap: 12px;
 }
 .line-card footer p {
   margin: 0;
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
 }
 .line-note {
   font-size: 13px;
@@ -639,9 +671,8 @@ main {
   font-size: 18px;
 }
 .privacy {
-  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1.5fr 1fr;
   gap: 14px;
 }
 .pv {
@@ -670,16 +701,8 @@ main {
 .pv.pv-right {
   border-top: 5px solid var(--ink);
 }
-.pv-kaka {
-  position: absolute;
-  right: 6px;
-  top: -70px;
-}
 .faq-empty {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  border: 2px dashed #C8D0DA;
+  border: 2px dashed var(--line);
   border-radius: 14px;
   padding: 16px 18px;
   color: var(--ink-2);
@@ -700,14 +723,13 @@ main {
   text-align: center;
   font-size: 12px;
   color: var(--muted);
-  opacity: 0.78;
 }
 
 .searching .chap {
   padding-top: 10px;
 }
 .searching .chap-h,
-.searching .sec:not(.grp-t),
+.searching h3.sec:not(.grp-t),
 .searching .lead2,
 .searching .howto,
 .searching .legend,
@@ -720,7 +742,7 @@ main {
 }
 
 /* ---------- 手機寬 ---------- */
-@media (max-width: 700px) {
+@media screen and (max-width: 700px) {
   .cover-in {
     padding: 14px;
   }
@@ -752,8 +774,13 @@ main {
   .steps .item-ph {
     zoom: 0.84;
   }
-  .pv-kaka {
-    display: none;
+  .grp-t {
+    display: grid;
+    grid-template-columns: 12px 1fr;
+    row-gap: 2px;
+  }
+  .grp-t small {
+    grid-column: 2;
   }
   .chap {
     scroll-margin-top: 110px;
@@ -769,7 +796,9 @@ main {
   margin: 12mm 12mm 14mm;
 }
 @media print {
+  html,
   body {
+    min-height: 0;
     background: #fff;
     font-size: 10.5pt;
   }
@@ -804,21 +833,25 @@ main {
   #c3 {
     break-inside: auto;
   }
-  #c5,
   #c7 {
     margin-top: 8mm;
   }
   .chap-h {
     margin: 4mm 0 3mm;
   }
+  .chap-h,
+  h3.sec,
+  .lead2 {
+    break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
   .chap-h h2 {
     font-size: 16pt;
   }
-  .sec {
+  h3.sec {
     font-size: 13pt;
     margin: 4mm 0 2mm;
-    break-after: avoid;
-    page-break-after: avoid;
   }
   .grid,
   .steps {
@@ -870,18 +903,22 @@ main {
   .item h4 {
     font-size: 12pt;
   }
-  .item dl,
-  .item dt {
-    font-size: 10.5pt;
-  }
+  .item-txt dl,
+  .item-txt dt,
   .cover .ver,
   .grp-t small,
   .legend li,
+  .legend .sw,
+  .legend .sw > span,
   .flow li,
   .how li,
   .pv li,
   .note,
-  .lead2 {
+  .lead2,
+  .line-card header,
+  .line-card .chips span,
+  .line-card footer,
+  .line-note {
     font-size: 10.5pt;
   }
   .item-ph {
@@ -907,15 +944,22 @@ main {
   .ph {
     box-shadow: none;
   }
-  .cam-top,
-  .cam-bar {
-    background: #6B7280;
+  /* 列印只用實色，避免 PDF 閱讀器漏畫漸層。 */
+  .ph-band {
+    background-image: none;
   }
-  #c2 .steps .item-ph {
-    zoom: 1;
+  .wall-shade {
+    display: none;
   }
-  #c2 .sec {
+  #c2 h3.sec {
     margin-top: 3mm;
+  }
+  #c2 .howto {
+    gap: 2mm;
+  }
+  #c2 .how,
+  #c2 .note {
+    padding: 2mm 3mm;
   }
   .grp {
     break-before: auto;
@@ -930,10 +974,6 @@ main {
     break-inside: auto;
     margin-top: 0;
   }
-  .grp-t {
-    break-after: avoid;
-    page-break-after: avoid;
-  }
   .howto,
   .two,
   .two2,
@@ -944,24 +984,6 @@ main {
   .legend,
   .box {
     break-inside: avoid;
-  }
-  .line-wrap {
-    display: block;
-  }
-  .line-card {
-    max-width: 80mm;
-    margin: 3mm auto 0;
-    font-size: 12px;
-  }
-  .line-card header b {
-    font-size: 14px;
-  }
-  .line-card .chips span,
-  .line-card footer {
-    font-size: 11px;
-  }
-  .pv-kaka {
-    top: -40px;
   }
   * {
     -webkit-print-color-adjust: exact;
