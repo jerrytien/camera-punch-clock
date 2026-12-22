@@ -249,17 +249,17 @@
     maxMonth: '2026-12',
     omittedTopNote: '（1、2 日省略）',
     days: [
-      { date: '2026-12-03', dayPadded: '03', weekday: '四', shiftCode: '早', inDisplay: '08:12', inRed: true, outDisplay: '16:31', note: '遲到', noteRed: true },
+      { date: '2026-12-03', dayPadded: '03', weekday: '四', rowStyle: 'leave', leaveType: '特休', shiftCode: '', inDisplay: '', outDisplay: '', note: '特休' },
       { date: '2026-12-04', dayPadded: '04', weekday: '五', shiftCode: '早', inDisplay: '07:55', outDisplay: '15:42', outRed: true, note: '早退', noteRed: true },
-      { date: '2026-12-05', dayPadded: '05', weekday: '六', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
-      { date: '2026-12-06', dayPadded: '06', weekday: '日', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
+      { date: '2026-12-05', dayPadded: '05', weekday: '六', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '' },
+      { date: '2026-12-06', dayPadded: '06', weekday: '日', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '' },
       { date: '2026-12-07', dayPadded: '07', weekday: '一', shiftCode: '早', inDisplay: '07:50*', outDisplay: '16:33', note: '補登' },
       { date: '2026-12-08', dayPadded: '08', weekday: '二', shiftCode: '早', inDisplay: '07:51', outDisplay: '—', outRed: true, note: '缺卡 逾期', noteRed: true },
-      { date: '2026-12-09', dayPadded: '09', weekday: '三', shiftCode: '早', inDisplay: '07:48', outDisplay: '16:35*', note: '補登' },
-      { date: '2026-12-10', dayPadded: '10', weekday: '四', rowStyle: 'hol', shiftCode: '', inDisplay: '', outDisplay: '', note: '校慶補假' },
+      { date: '2026-12-09', dayPadded: '09', weekday: '三', shiftCode: '早', inDisplay: '08:12', inRed: true, outDisplay: '16:35*', note: '遲到 補登', noteRed: true },
+      { date: '2026-12-10', dayPadded: '10', weekday: '四', rowStyle: 'hol', shiftCode: '', inDisplay: '', outDisplay: '', note: '假日' },
       { date: '2026-12-11', dayPadded: '11', weekday: '五', shiftCode: '早', inDisplay: '', inSlot: { canApply: true }, outDisplay: '16:32', note: '缺卡', noteRed: true },
-      { date: '2026-12-12', dayPadded: '12', weekday: '六', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
-      { date: '2026-12-13', dayPadded: '13', weekday: '日', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '休' },
+      { date: '2026-12-12', dayPadded: '12', weekday: '六', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '' },
+      { date: '2026-12-13', dayPadded: '13', weekday: '日', rowStyle: 'off', shiftCode: '', inDisplay: '', outDisplay: '', note: '' },
       { date: '2026-12-14', dayPadded: '14', weekday: '一', shiftCode: '早', inDisplay: '07:49', outDisplay: '', outSlot: { pendingRequest: { id: 'BF-DEMO-1', time: '16:35', reasonType: '忘記打卡', submittedAt: '2026-12-15 08:10' } }, note: '缺卡', noteRed: true },
       { date: '2026-12-15', dayPadded: '15', weekday: '二', shiftCode: '早', inDisplay: '07:52', outDisplay: '', outSlot: { canApply: true }, note: '缺卡', noteRed: true },
       { date: '2026-12-16', dayPadded: '16', weekday: '三', shiftCode: '早', inDisplay: '07:55', outDisplay: '', note: '' }
@@ -269,8 +269,10 @@
       { date: '2026-12-11', dateShort: '12/11', weekday: '五', kind: '上班', rejectReason: '時間填錯，請重新填寫' }
     ],
     stats: {
-      expectedDays: 11,
-      attendedDays: 11,
+      expectedDays: 10,
+      attendedDays: 10,
+      leaveDays: 1,
+      leaveBreakdown: [{ type: '特休', days: 1 }],
       lateCount: 1,
       earlyCount: 1,
       missingCount: 4
