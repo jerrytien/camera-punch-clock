@@ -664,9 +664,23 @@ body.theme-warn { background: var(--warn-bg); }
   background: #F6D5D2;
 }
 
+.mini-card tr.leave td {
+  color: #0F6052;
+  background: #DDF3EB;
+}
+
 .mini-card td.note-col {
   font-family: var(--sans);
   font-size: 13px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.mini-card tr.leave td.note-col {
+  font-weight: 600;
 }
 
 .mini-card tr.tap td {
@@ -961,6 +975,14 @@ body.theme-warn { background: var(--warn-bg); }
   font-size: 13px;
   color: var(--ink-2);
   margin-top: 10px;
+  line-height: 1.6;
+}
+
+.p8-leave-total {
+  font-size: 13px;
+  color: #0F6052;
+  font-weight: 600;
+  margin-top: 5px;
   line-height: 1.6;
 }
 

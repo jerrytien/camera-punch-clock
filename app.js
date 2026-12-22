@@ -1124,6 +1124,19 @@
         ' 次、缺卡 ' + (st.missingCount || 0) + ' 次。有疑問請直接找總務處補登。';
       elScreen.appendChild(el('div', { className: 'p8-summary', text: summaryText }));
 
+      if (st.leaveDays > 0 && Array.isArray(st.leaveBreakdown) && st.leaveBreakdown.length > 0) {
+        var leaveParts = [];
+        st.leaveBreakdown.forEach(function (it) {
+          leaveParts.push(it.type + ' ' + it.days);
+        });
+        elScreen.appendChild(
+          el('div', {
+            className: 'p8-leave-total',
+            text: '請假 ' + st.leaveDays + ' 天：' + leaveParts.join('｜')
+          })
+        );
+      }
+
       if (card.makeupFootnotes && card.makeupFootnotes.length > 0) {
         var fnBox = el('div', { className: 'p8-footnotes' });
         card.makeupFootnotes.forEach(function (fn) {
