@@ -364,14 +364,16 @@
     }
 
     var retryNotice = isStandalone
-      ? '還是沒有取得位置。如果已經改好設定，請把「卡卡打卡」App 從多工畫面滑掉後重新打開，再掃描一次。'
+      ? '還是沒有取得位置。如果已經改好設定，請把「時序」App 從多工畫面滑掉後重新打開，再掃描一次。'
       : '還是沒有取得位置。如果已經改好設定，請關掉這個頁面，再重新掃描 QR Code。';
+
+    var retrySteps = steps.slice(0, -1).concat(['完成後，點下方「重新掃描」。']);
 
     return {
       reason: '需要確認你的位置才能打卡',
       retryNotice: retryNotice,
       nextText: '你也可以再檢查以下定位設定：',
-      steps: steps,
+      steps: retrySteps,
       btnLabel: '重新掃描',
       btnMode: isUrlEntry ? 'hint_camera_rescan' : 'enter_p1'
     };
@@ -432,13 +434,13 @@
 
     if (isIOS) {
       siteStep = isStandalone
-        ? '先打開 Safari 進入本網站，點網址列左邊「aA」（或頁面設定圖示）→「網站設定」→「位置」→ 選「詢問」或「允許」，再回到主畫面「卡卡打卡」App。'
+        ? '先打開 Safari 進入本網站，點網址列左邊「aA」（或頁面設定圖示）→「網站設定」→「位置」→ 選「詢問」或「允許」，再回到主畫面「時序」App。'
         : '點網址列左邊「aA」（或頁面設定圖示）→「網站設定」→「位置」→ 選「詢問」或「允許」。';
       deviceStep =
         '打開 iPhone「設定」→「隱私權與安全性」→「定位服務」確認已開啟 → 點「Safari 網站」選「使用 App 期間」，並開啟「準確位置」。';
     } else {
       siteStep = isStandalone
-        ? '先打開 Chrome 進入本網站，點網址列左邊的設定圖示（或鎖頭）→「權限」（或「網站設定」）→「位置」→ 選「允許」，再回到主畫面「卡卡打卡」App。'
+        ? '先打開 Chrome 進入本網站，點網址列左邊的設定圖示（或鎖頭）→「權限」（或「網站設定」）→「位置」→ 選「允許」，再回到主畫面「時序」App。'
         : '點網址列左邊的設定圖示（或鎖頭）→「權限」（或「網站設定」）→「位置」→ 選「允許」。';
       deviceStep =
         '打開手機「設定」→「位置」確認已開啟 →「應用程式權限」→「Chrome」選「僅在使用應用程式時允許」，並開啟「使用精確位置」。';
@@ -515,6 +517,19 @@
       });
     }
     return node;
+  }
+
+  // 品牌跟著內容捲動。使用原本問候語的圖形，線條沿用文字顏色。
+  function appendBrand(large) {
+    var brand = el('div', { className: large ? 'brand brand-large' : 'brand' });
+    brand.innerHTML = '<svg width="32" height="32" aria-hidden="true" viewBox="0 0 100 100" fill="currentColor"><g stroke="currentColor" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M50 10A40 40 0 1 0 90 50M50 22A28 28 0 1 0 78 50M50 34V50L80 20"/></g><circle cx="50" cy="50" r="6" fill="#D9AB51"/></svg>';
+    brand.appendChild(el('span', { className: 'brand-zh', text: '時序' }));
+    brand.appendChild(el('span', { className: 'brand-en', lang: 'en', text: 'In Rhythm' }));
+    elScreen.appendChild(brand);
+  }
+
+  function appendCopyright() {
+    elScreen.appendChild(el('div', { className: 'copyright-mark', text: '© JHTien' }));
   }
 
   function showModal(title, bodyText, buttons) {
@@ -636,7 +651,10 @@
         el('button', { className: 'back-link', type: 'button', text: '‹ 返回', onClick: enterP1 })
       ])
     );
+    appendBrand(true);
+    elScreen.appendChild(el('div', { className: 'spinner' }));
     elScreen.appendChild(el('p', { className: 'who', text: '載入打卡卡片中' + (ym ? '（' + ym + '）' : '') + '…' }));
+    appendCopyright();
   }
 
   function generateBackfillRequestKey() {
@@ -925,6 +943,7 @@
     setTheme('');
     elScreen.classList.add('left');
     elScreen.textContent = '';
+    appendBrand();
 
     var canPrev = card.yearMonth > card.minMonth;
     var canNext = card.yearMonth < card.maxMonth;
@@ -1123,8 +1142,8 @@
           })
         ])
       );
-      elScreen.appendChild(el('div', { className: 'copyright-mark', text: '© JHTien' }));
     }
+    appendCopyright();
   }
 
   // ===== API 呼叫（絕不快取、不印出請求內容；v1.44 加 25 秒逾時與 NETWORK/UNKNOWN 分流） =====
@@ -1442,8 +1461,10 @@
     clearTimersAndCamera();
     setTheme('');
     elScreen.textContent = '';
+    appendBrand(true);
     elScreen.appendChild(el('div', { className: 'spinner' }));
     elScreen.appendChild(el('div', { className: 'title-md', text: message || '處理中…' }));
+    appendCopyright();
   }
 
   // SPEC v1.44 / v1.47 #125：enterP1 與 handleScannedQr 共用的待確認通行碼接回流程
@@ -1530,6 +1551,7 @@
     clearTimersAndCamera();
     setTheme('');
     elScreen.textContent = '';
+    appendBrand();
 
     var st = state.statusData;
     var hasSwap = !!(st && st.bound && st.pendingSwap);
@@ -1642,7 +1664,7 @@
         el('span', { className: 'mono', text: todaySummary })
       ])
     );
-    elScreen.appendChild(el('div', { className: 'copyright-mark', text: '© JHTien' }));
+    appendCopyright();
 
     // 啟動相機（手冊模式若指定 cameraDenied 則直接畫權限被拒畫面，不開相機）
     if (isManualMode() && manualOverrides && manualOverrides.cameraDenied) {
@@ -1777,6 +1799,7 @@
     setTheme('ok');
     vibrate(80);
     elScreen.textContent = '';
+    appendBrand();
 
     elScreen.appendChild(el('div', { className: 'status-icon ok', text: '✓' }));
     elScreen.appendChild(
@@ -1824,7 +1847,6 @@
       elScreen.appendChild(
         el('div', {
           className: 'early-hint late-first-hint',
-          style: 'color:var(--warn);font-weight:600;',
           text: '今天第一次打卡已經過了上班時段，系統記為下班卡。如果你是現在才到，請到下方「我的打卡卡片」申請補登上班時間。'
         })
       );
@@ -1859,30 +1881,6 @@
     }
     if (greetingText) {
       var greetingBox = el('div', { className: 'g-c' });
-      greetingBox.innerHTML =
-        '<svg class="kk" width="38" height="32" viewBox="18.5 3 83 70" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<g transform="scale(.1171875)" fill="#FFC978" stroke="#3A3220" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path stroke-width="23" d="M297 251Q320 161 358 63Q364 46 377 59Q421 97 477 165M667 215Q739 171 797 146Q811 139 811 159Q816 245 778 363"/>' +
-        '<path fill="#FFA8A0" stroke="none" d="M347 208L375 122Q397 140 427 178M704 242L769 211Q771 244 756 309"/>' +
-        '<path stroke-width="20" d="M252 348C265 212 453 116 626 183C751 231 820 368 768 484C720 592 572 630 427 580C318 542 244 456 252 348Z"/>' +
-        '<path stroke="none" fill="#FFB85B" d="M716 260C856 493 589 655 382 548C534 640 736 583 768 453Q795 351 716 260"/>' +
-        '<path fill="none" stroke="#E0922E" stroke-width="28" d="M513 175L497 231M572 182L553 249M627 202L611 260"/>' +
-        '<g transform="rotate(15 514 382)" stroke="none">' +
-        '<ellipse cx="514" cy="440" rx="122" ry="95" fill="#FFF3DC"/>' +
-        '<g fill="#FF8F86"><ellipse cx="329" cy="409" rx="46" ry="30"/><ellipse cx="699" cy="409" rx="46" ry="30"/></g>' +
-        '<path fill="#3A3220" d="M490 366Q482 353 514 354T538 366Q527 379 514 386Q501 379 490 366"/>' +
-        '</g>' +
-        '<path fill="none" stroke-width="16" d="M187 303L262 337M166 364L253 372M771 446L852 436M761 483L843 502"/>' +
-        '</g>' +
-        '<g transform="scale(.1171875)" fill="#FFC978" stroke="#3A3220" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">' +
-        '<g transform="rotate(15 514 382)">' +
-        '<path fill="none" stroke-width="23" d="M355 345C377 305 429 305 453 345M575 345C599 305 651 305 673 345"/>' +
-        '<path fill="#BE5045" stroke="none" d="M457 405Q514 410 514 382Q535 406 571 405Q561 521 514 521Q467 521 457 405"/>' +
-        '<path fill="#FF938A" stroke="none" d="M469 476C477 424 551 424 559 476Q546 521 514 521Q482 521 469 476"/>' +
-        '<path fill="none" stroke-width="12" d="M457 405C462 480 481 521 514 521S566 480 571 405M444 398C460 414 498 408 514 382C530 408 568 414 584 398"/>' +
-        '</g>' +
-        '</g>' +
-        '</svg>';
       greetingBox.appendChild(el('span', { text: greetingText }));
       elScreen.appendChild(greetingBox);
     }
@@ -1934,6 +1932,7 @@
         ])
       );
     }
+    appendCopyright();
   }
 
   // ===== 畫面：P3 失敗（共用版型，文案嚴格對齊 SPEC.md §6.3） =====
@@ -1942,6 +1941,7 @@
     setTheme('bad');
     vibrate([80, 80, 80]);
     elScreen.textContent = '';
+    appendBrand();
 
     var code = (err && err.code) || 'SERVER_ERROR';
     var reason = '伺服器暫時無法回應';
@@ -2158,6 +2158,7 @@
         })
       );
     }
+    appendCopyright();
   }
 
   // ===== 畫面：P4 未綁定提示（含 v1.1 綁定在哪一邊說明與隱私聲明） =====
@@ -2165,6 +2166,7 @@
     clearTimersAndCamera();
     setTheme('');
     elScreen.textContent = '';
+    appendBrand();
 
     elScreen.appendChild(el('div', { style: 'font-size:48px;margin-top:24px', text: '📱' }));
     elScreen.appendChild(el('div', { className: 'title-lg', text: '這支手機還沒綁定' }));
@@ -2208,6 +2210,7 @@
         }
       })
     );
+    appendCopyright();
   }
 
   // ===== 畫面：P5 選姓名 =====
@@ -2241,6 +2244,7 @@
     setTheme('');
     elScreen.classList.add('left');
     elScreen.textContent = '';
+    appendBrand();
 
     elScreen.appendChild(
       el('button', {
@@ -2335,6 +2339,7 @@
 
     elScreen.appendChild(el('div', { className: 'spacer' }));
     elScreen.appendChild(submitBtn);
+    appendCopyright();
   }
 
   async function submitBinding(isRetry) {
@@ -2422,6 +2427,7 @@
     setTheme('ok');
     vibrate(80);
     elScreen.textContent = '';
+    appendBrand();
     elScreen.appendChild(el('div', { className: 'status-icon ok', text: '✓' }));
     elScreen.appendChild(el('div', { className: 'title-lg', text: '這支手機已經綁定你的名字，可以直接打卡' }));
     elScreen.appendChild(el('div', { className: 'spacer' }));
@@ -2436,6 +2442,7 @@
         }
       })
     );
+    appendCopyright();
   }
 
   // ===== 畫面：P6 申請已送出（待核准） =====
@@ -2444,6 +2451,7 @@
     setTheme('warn');
     vibrate(80);
     elScreen.textContent = '';
+    appendBrand();
 
     var title = '已送出綁定申請';
     if (info.mode === 'swap_request') title = '已送出更換手機申請';
@@ -2563,6 +2571,7 @@
         })
       );
     }
+    appendCopyright();
   }
 
   // ===== 隱藏測試模式設定畫面（僅能手動輸入 ?test-setup=1 進入，畫面無任何連結） =====

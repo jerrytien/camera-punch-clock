@@ -1,13 +1,13 @@
 {
-  "name": "卡卡打卡",
-  "short_name": "卡卡打卡",
-  "description": "相機打卡系統（第 1 階段功能驗證）",
+  "name": "時序",
+  "short_name": "時序",
+  "description": "手機打卡系統",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4F5F7",
-  "theme_color": "#1E3A5F",
+  "background_color": "#FAF7ED",
+  "theme_color": "#073F36",
   "icons": [
     {
       "src": "./icons/icon-192.png",

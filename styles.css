@@ -1,9 +1,9 @@
 :root {
-  --ink: #1E3A5F;
-  --ink-2: #4A5B73;
-  --muted: #6C7787;
-  --line: #E3E6EB;
-  --bg: #F4F5F7;
+  --ink: #073F36;
+  --ink-2: #36594F;
+  --muted: #4B655C;
+  --line: #54756A;
+  --bg: #E7EBDF;
   --white: #FFFFFF;
   --ok: #1A7A43;
   --ok-bg: #E6F4EC;
@@ -28,14 +28,14 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: var(--white);
+  background: #FAF7ED;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 15px;
   line-height: 1.55;
 }
 
-body.theme-ok { background: var(--ok-bg); }
+body.theme-ok { background: var(--ink); }
 body.theme-bad { background: var(--bad-bg); }
 body.theme-warn { background: var(--warn-bg); }
 
@@ -93,8 +93,8 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .screen.ok {
-  background: var(--ok-bg);
-  color: var(--ok);
+  background: var(--ink);
+  color: #FFF6DF;
 }
 
 .screen.bad {
@@ -176,7 +176,7 @@ body.theme-warn { background: var(--warn-bg); }
 
 .btn.pri {
   background: var(--ink);
-  color: var(--white);
+  color: #FFF6DF;
 }
 
 .btn.bad {
@@ -199,7 +199,7 @@ body.theme-warn { background: var(--warn-bg); }
 .btn.sec-warn {
   background: var(--white);
   color: var(--warn);
-  border: 1.5px solid #E8C794;
+  border: 1.5px solid var(--warn);
 }
 
 .btn + .btn {
@@ -229,7 +229,7 @@ body.theme-warn { background: var(--warn-bg); }
   height: 240px;
   margin: 18px auto 16px;
   border-radius: 18px;
-  background: #232A38;
+  background: #102F2A;
   overflow: hidden;
 }
 
@@ -249,7 +249,7 @@ body.theme-warn { background: var(--warn-bg); }
 .viewfinder-frame {
   position: absolute;
   inset: 32px;
-  border: 3px solid rgba(255, 255, 255, 0.92);
+  border: 3px solid #FFF6DF;
   border-radius: 14px;
   pointer-events: none;
   clip-path: polygon(
@@ -288,8 +288,8 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .link-btn {
-  background: var(--white);
-  border: 1.5px solid #C8D0DA;
+  background: #FAF7ED;
+  border: 1.5px solid var(--line);
   border-radius: 10px;
   padding: 8px 12px;
   font-family: inherit;
@@ -300,7 +300,7 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .link-btn:active {
-  background: #EEF2F6;
+  background: var(--bg);
 }
 
 /* P7 紫色更換提醒（不可關閉） */
@@ -403,6 +403,10 @@ body.theme-warn { background: var(--warn-bg); }
   margin-bottom: 4px;
 }
 
+.screen.left > .back-link {
+  align-self: flex-start;
+}
+
 .namelist {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -433,7 +437,7 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .name-item.selected {
-  background: #F3F6FA;
+  background: var(--bg);
   outline: 2px solid var(--ink);
   outline-offset: -2px;
   font-weight: 700;
@@ -477,7 +481,7 @@ body.theme-warn { background: var(--warn-bg); }
 .spinner {
   width: 52px;
   height: 52px;
-  border: 4px solid var(--line);
+  border: 4px solid var(--bg);
   border-top-color: var(--ink);
   border-radius: 50%;
   margin: 56px auto 18px;
@@ -492,7 +496,7 @@ body.theme-warn { background: var(--warn-bg); }
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 30, 45, 0.5);
+  background: rgba(7, 45, 38, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -531,7 +535,7 @@ body.theme-warn { background: var(--warn-bg); }
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
-  border: 1.5px solid #C8D0DA;
+  border: 1.5px solid var(--line);
   border-radius: 10px;
   font-family: var(--mono);
   font-size: 13px;
@@ -561,7 +565,7 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .p8-month-btn {
-  background: var(--white);
+  background: #FAF7ED;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 5px 10px;
@@ -572,8 +576,8 @@ body.theme-warn { background: var(--warn-bg); }
 }
 
 .p8-month-btn:disabled {
-  background: #EBEEF2;
-  color: #596577;
+  background: var(--bg);
+  color: var(--muted);
   cursor: not-allowed;
 }
 
@@ -769,7 +773,7 @@ body.theme-warn { background: var(--warn-bg); }
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(20, 30, 45, 0.55);
+  background: rgba(7, 45, 38, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -802,7 +806,7 @@ body.theme-warn { background: var(--warn-bg); }
 .bf-time-input {
   width: 100%;
   height: 48px;
-  border: 1.5px solid #8A96A8;
+  border: 1.5px solid var(--line);
   border-radius: 10px;
   padding: 0 14px;
   font-family: var(--mono);
@@ -819,7 +823,7 @@ body.theme-warn { background: var(--warn-bg); }
   gap: 10px;
   width: 100%;
   min-height: 44px;
-  border: 1.5px solid #C8D0DA;
+  border: 1.5px solid var(--line);
   border-radius: 10px;
   padding: 0 12px;
   margin-bottom: 8px;
@@ -835,13 +839,13 @@ body.theme-warn { background: var(--warn-bg); }
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid #596577;
+  border: 2px solid var(--muted);
   flex: none;
 }
 
 .bf-opt.on {
   border: 2px solid var(--ink);
-  background: #EEF2F6;
+  background: var(--bg);
   font-weight: 700;
 }
 
@@ -852,7 +856,7 @@ body.theme-warn { background: var(--warn-bg); }
 .bf-other-input {
   width: 100%;
   min-height: 44px;
-  border: 1.5px solid #8A96A8;
+  border: 1.5px solid var(--line);
   border-radius: 10px;
   padding: 8px 12px;
   margin: 0 0 8px;
@@ -894,18 +898,18 @@ body.theme-warn { background: var(--warn-bg); }
 
 .bf-btn.pri {
   background: var(--ink);
-  color: #FFFFFF;
+  color: #FFF6DF;
 }
 
 .bf-btn.pri:disabled {
-  background: #9AA6B5;
+  background: var(--muted);
   cursor: not-allowed;
 }
 
 .bf-btn.sec {
   background: #FFFFFF;
   color: var(--ink);
-  border: 1.5px solid #8A96A8;
+  border: 1.5px solid var(--line);
 }
 
 .bf-btn.warn {
@@ -993,24 +997,188 @@ body.theme-warn { background: var(--warn-bg); }
   align-items: center;
   gap: 8px;
   margin: 0 auto 10px;
-  padding: 6px 14px 6px 8px;
+  padding: 6px 14px;
   background: rgba(255, 255, 255, 0.75);
   border-radius: 999px;
   font-size: 14px;
-  color: #1E3A5F;
+  color: var(--ink);
   width: max-content;
   max-width: 100%;
 }
 
-.g-c .kk {
+/* 小列佔 32 + 8 px。結果頁沿用原圖示上方的部分留白。 */
+.brand {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--ink);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+}
+.brand svg { flex: none; }
+.brand-zh { font-size: 19px; font-weight: 700; letter-spacing: .06em; }
+.brand-en { font-size: 14px; font-weight: 600; }
+.screen.ok .brand { color: #FFF6DF; }
+.brand + .status-icon { margin-top: 12px; }
+
+/* 兩種等待頁都只有一個大標誌。返回按鈕保留在左上。 */
+.brand-large {
+  flex-direction: column;
+  gap: 0;
+  margin: clamp(18px, 45dvh - 222px, 96px) auto 0;
+}
+.brand-large svg { width: 112px; height: 112px; }
+.brand-large .brand-zh {
+  margin-top: 10px;
+  font-size: 36px;
+  letter-spacing: .25em;
+  padding-left: .25em;
+}
+.brand-large .brand-en { font-size: 19px; letter-spacing: .04em; }
+.brand-large + .spinner { margin-top: 36px; }
+.brand-large ~ .who {
+  margin: 8px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
 }
 
 .copyright-mark {
+  flex: none;
   margin-top: 8px;
   font-size: 11px;
   line-height: 1.2;
-  color: var(--muted);
-  opacity: 0.72;
+  color: var(--ink-2);
   text-align: center;
+}
+.screen.ok .copyright-mark { color: #FFF6DF; }
+.screen.bad .copyright-mark { color: #7A2A23; }
+.screen.warn .copyright-mark { color: #6E4A12; }
+.brand-large ~ .copyright-mark,
+.mini-card ~ .copyright-mark { margin-top: auto; padding-top: 8px; }
+
+/* 讓長名單使用品牌、送出鍵與頁尾之間的空間。 */
+.app-shell:has(.namelist) { height: 100dvh; }
+.screen:has(> .namelist) { min-height: 0; }
+.screen > .namelist { overflow-y: auto; min-height: 106px; flex: auto; }
+.namelist + .spacer { flex: none; min-height: 0; }
+
+/* 成功頁與手冊中的成功示意共用 .screen.ok。只在此反轉勾號、按鈕及問候膠囊，
+   保留待核准、失敗頁、一般主按鈕與卡片送出訊息原有的狀態色。 */
+.screen.ok .status-icon.ok,
+.screen.ok .btn.pri {
+  background: #FFF6DF;
+  color: var(--ink);
+}
+.screen.ok .btn.sec-ok {
+  color: #FFF6DF;
+  border-color: #B4CDBE;
+}
+.screen.ok .g-c {
+  background: rgba(255, 246, 223, 0.12);
+  color: #FFF6DF;
+}
+
+/* 提醒保留淺黃與原框，13px 字採補登的深黃褐色。重複打卡用淺綠區分。 */
+.screen.ok .pill.warn { color: #7A4A06; }
+.screen.ok .pill.info {
+  background: var(--bg);
+  color: var(--ink);
+}
+.screen.ok .early-hint {
+  color: #FFF6DF;
+  margin-inline: auto; /* SPEC v1.54 §0.1：早退說明置中 */
+}
+
+/* 首次打卡說明原本只有深黃字。加緊湊、置中的淺黃小方塊，
+   沿用原字級、行高、字重與最大寬度，和可點選的補登條區別。 */
+.screen.ok .late-first-hint {
+  background: var(--warn-bg);
+  color: #6B4105;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+/* 瀏覽器預設輸入提示色不一致，白底表單使用同一個次要字色。 */
+.bf-other-input::placeholder,
+.setup-input::placeholder { color: var(--muted); }
+
+/* 提示最多的兩頁，先收回圖示和提示之間的空白。 */
+@media (max-height: 720px) {
+  .screen:has(> .late-first-hint, > .fail-steps) {
+    padding-block: 12px;
+  }
+  .screen:has(> .late-first-hint, > .fail-steps) .status-icon {
+    margin: 4px auto 2px;
+    line-height: 1;
+  }
+  .screen:has(> .late-first-hint, > .fail-steps) .spacer { min-height: 4px; }
+  .screen:has(> .late-first-hint) .pill { margin-top: 6px; }
+  .screen:has(> .late-first-hint) .bf-remind { padding-block: 7px; margin-top: 8px; }
+  .screen:has(> .late-first-hint) .btn-row { margin-top: 8px; }
+
+  .screen:has(> .fail-steps) .status-icon { width: 76px; height: 76px; font-size: 44px; }
+  .screen:has(> .fail-steps) .title-lg,
+  .screen:has(> .fail-steps) .fail-reason { margin-top: 4px; }
+  .screen:has(> .fail-steps) .fail-retry-notice,
+  .screen:has(> .fail-steps) .fail-next,
+  .screen .fail-steps { margin-top: 6px; line-height: 1.4; }
+  .screen:has(> .fail-steps) .fail-retry-notice { padding: 6px 10px; }
+  .screen .fail-steps { padding: 6px 10px 6px 26px; }
+  .fail-steps li { margin: 2px 0; }
+  .fail-steps ~ .fail-norecord { margin: 2px 0 6px; }
+}
+
+@media (max-height: 600px) {
+  .screen { padding-block: 8px; }
+  .screen .brand:not(.brand-large) { margin-bottom: 6px; }
+  .screen:has(> .p1-footer) .viewfinder { margin-block: 10px; }
+
+  .screen:has(> .late-first-hint, > .fail-steps) { padding-block: 8px; }
+  .screen:has(> .late-first-hint) .status-icon {
+    width: 68px;
+    height: 68px;
+    margin: 2px auto 0;
+    font-size: 40px;
+  }
+  .screen:has(> .late-first-hint) .title-lg { margin-top: 4px; }
+  .screen:has(> .late-first-hint) .big-time { margin-top: 2px; }
+  .screen:has(> .late-first-hint) .early-hint {
+    max-width: 100%;
+    margin-top: 5px;
+    line-height: 1.45;
+  }
+  .screen.ok .late-first-hint { padding-block: 4px; }
+  .screen:has(> .late-first-hint) .bf-remind {
+    margin-top: 5px;
+    padding-block: 6px;
+    line-height: 1.4;
+  }
+  .screen:has(> .late-first-hint) .btn-row { margin-top: 6px; }
+
+  /* 長版定位教學保留全部步驟，把紅叉放在標題和原因旁。 */
+  .screen.bad:has(> .fail-retry-notice) {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto 1fr auto auto auto;
+    align-content: start;
+  }
+  .screen.bad:has(> .fail-retry-notice) > * { grid-column: 1 / -1; }
+  .screen.bad:has(> .fail-retry-notice) > .status-icon {
+    grid-area: 2 / 1 / 4 / 2;
+    width: 54px;
+    height: 54px;
+    font-size: 32px;
+    margin: auto 0;
+  }
+  .screen.bad:has(> .fail-retry-notice) > .title-lg,
+  .screen.bad:has(> .fail-retry-notice) > .fail-reason {
+    grid-column: 2;
+    margin-top: 0;
+  }
 }
