@@ -56,6 +56,8 @@
     useNativeDetector: false,
     offscreenCanvas: null,
     offscreenCtx: null,
+    p1Seq: 0,
+    p1StatusInFlight: null,
     p8Seq: 0,
     p8Active: false,
     p8Overlay: null,
@@ -103,6 +105,7 @@
       } catch (_) {}
       syncTestBanner();
       state.statusData = null;
+      state.p1StatusInFlight = null;
       state.p8StatusInFlight = null;
       state.p8CardInFlight = null;
       state.pendingQr = null;
@@ -318,10 +321,18 @@
     }
   }
 
-  function clearTimersAndCamera(keepP8) {
+  function cancelActiveP1() {
+    state.p1Seq = (state.p1Seq || 0) + 1;
+  }
+
+  function clearTimersAndCamera(keepP8, keepP1) {
     if (isManualMode()) return;
+    var isPageHideEvent = !!(keepP8 && typeof keepP8 === 'object');
     if (!keepP8) {
       cancelActiveP8();
+    }
+    if (!keepP1 && !isPageHideEvent) {
+      cancelActiveP1();
     }
     if (state.autoReturnTimer) {
       window.clearTimeout(state.autoReturnTimer);
@@ -745,6 +756,7 @@
   async function openMyCard(targetMonth) {
     if (typeof isManualMode === 'function' && isManualMode()) return;
     if (state.p8Active) return;
+    if (typeof cancelActiveP1 === 'function') cancelActiveP1();
     state.p8Active = true;
     var mySeq = (state.p8Seq || 0) + 1;
     state.p8Seq = mySeq;
@@ -1671,7 +1683,7 @@
     return code ? code.data : null;
   }
 
-  function startCameraInto(videoEl, onDecoded, onError) {
+  function startCameraInto(videoEl, onDecoded, onError, onReady) {
     if (isManualMode()) return;
     stopCamera();
     var camSession = state.cameraSessionId;
@@ -1714,6 +1726,9 @@
       })
       .then(function () {
         if (camSession !== state.cameraSessionId || !state.mediaStream) return;
+        if (typeof onReady === 'function') {
+          onReady();
+        }
         state.isScanning = true;
         var loop = async function () {
           if (!state.isScanning || camSession !== state.cameraSessionId) return;
@@ -1768,51 +1783,89 @@
   }
 
   // SPEC v1.44 / v1.47 #125：enterP1 與 handleScannedQr 共用的待確認通行碼接回流程
-  async function tryRecoverPendingToken() {
+  async function tryRecoverPendingToken(opts) {
+    var o = opts || {};
     var pendingRec = readPendingTokenRecord();
     if (!pendingRec || !pendingRec.token) return null;
-    var stPending = await callApi({ action: 'status', token: pendingRec.token });
+    var stPending =
+      typeof o.fetchStatus === 'function'
+        ? await o.fetchStatus(pendingRec.token)
+        : await callApi({ action: 'status', token: pendingRec.token });
     if (stPending && stPending.ok && stPending.bound) {
       await saveStoredToken(pendingRec.token);
       clearPendingToken();
-      state.statusData = stPending;
+      if (typeof o.shouldWriteStatus !== 'function' || o.shouldWriteStatus()) {
+        state.statusData = stPending;
+      }
       return { token: pendingRec.token, status: stPending };
     }
     return null;
   }
 
+  function getOrStartP1Status(token) {
+    var envKey = getActiveEnvName();
+    var apiUrl = getActiveApiUrl();
+    var entry = state.p1StatusInFlight;
+    if (!entry || entry.token !== token || entry.env !== envKey || entry.apiUrl !== apiUrl) {
+      var promise = Promise.resolve().then(function () {
+        return callApi({ action: 'status', token: token });
+      });
+      entry = { token: token, env: envKey, apiUrl: apiUrl, promise: promise };
+      state.p1StatusInFlight = entry;
+      var clearEntry = function () {
+        if (state.p1StatusInFlight === entry) state.p1StatusInFlight = null;
+      };
+      promise.then(clearEntry, clearEntry);
+    }
+    return entry.promise;
+  }
+
   // ===== 畫面：P1 掃描（含 P7 紫色更換提醒） =====
   async function enterP1() {
     if (isManualMode()) return;
-    clearTimersAndCamera();
-    setTheme('');
+    renderLoading('正在開啟掃描畫面…');
     syncTestBanner();
+    var mySeq = (state.p1Seq || 0) + 1;
+    state.p1Seq = mySeq;
 
-    // 查詢最新狀態（若有通行碼；v1.44/v1.47 無正式通行碼但有待確認通行碼時先以它試著接回）
-    var token = await getStoredToken();
-    if (!token) {
-      var recovered = await tryRecoverPendingToken();
-      if (recovered) {
-        renderP1Screen();
-        return;
-      }
-    }
-    if (token) {
-      var st = await callApi({ action: 'status', token: token });
-      if (st && st.ok) {
-        state.statusData = st;
-        if (st.deviceStatus === 'DEVICE_DISABLED' && !state.reapplyMode) {
-          renderP3({ code: 'DEVICE_DISABLED' });
+    try {
+      // 查詢最新狀態（若有通行碼；v1.44/v1.47 無正式通行碼但有待確認通行碼時先以它試著接回）
+      var token = await getStoredToken();
+      if (mySeq !== state.p1Seq) return;
+      if (!token) {
+        var recovered = await tryRecoverPendingToken({
+          fetchStatus: getOrStartP1Status,
+          shouldWriteStatus: function () {
+            return mySeq === state.p1Seq;
+          }
+        });
+        if (mySeq !== state.p1Seq) return;
+        if (recovered) {
+          renderP1Screen();
           return;
         }
-      } else if (st && st.code === 'STAFF_INACTIVE') {
-        renderP3({ code: 'STAFF_INACTIVE', message: st.message });
-        return;
       }
-    } else {
-      state.statusData = null;
+      if (token) {
+        var st = await getOrStartP1Status(token);
+        if (mySeq !== state.p1Seq) return;
+        if (st && st.ok) {
+          state.statusData = st;
+          if (st.deviceStatus === 'DEVICE_DISABLED' && !state.reapplyMode) {
+            renderP3({ code: 'DEVICE_DISABLED' });
+            return;
+          }
+        } else if (st && st.code === 'STAFF_INACTIVE') {
+          renderP3({ code: 'STAFF_INACTIVE', message: st.message });
+          return;
+        }
+      } else {
+        state.statusData = null;
+      }
+    } catch (_) {
+      if (mySeq !== state.p1Seq) return;
     }
 
+    if (mySeq !== state.p1Seq) return;
     renderP1Screen();
   }
 
@@ -1897,6 +1950,7 @@
     var cameraArea = el('div');
     var vf = el('div', { className: 'viewfinder' + (hasSwap ? ' compact' : '') });
     var videoEl = null;
+    var camHintEl = null;
     if (isManualMode() && manualOverrides && manualOverrides.viewfinderSlot) {
       vf.appendChild(manualOverrides.viewfinderSlot);
     } else {
@@ -1909,6 +1963,10 @@
       vf.appendChild(videoEl);
     }
     vf.appendChild(el('div', { className: 'viewfinder-frame' }));
+    if (!isManualMode()) {
+      camHintEl = el('div', { className: 'viewfinder-status', text: '相機啟動中…' });
+      vf.appendChild(camHintEl);
+    }
     cameraArea.appendChild(vf);
     elScreen.appendChild(cameraArea);
 
@@ -1985,6 +2043,11 @@
       },
       function () {
         renderCameraFallbackInto(cameraArea);
+      },
+      function () {
+        if (camHintEl && camHintEl.parentNode) {
+          camHintEl.parentNode.removeChild(camHintEl);
+        }
       }
     );
   }
@@ -1992,6 +2055,7 @@
   // ===== 核心打卡流程（流程一：方式一與方式二共用） =====
   async function handleScannedQr(qr) {
     cancelActiveP8();
+    cancelActiveP1();
     state.pendingQr = qr;
     state.pendingQrScannedAt = Date.now();
     var token = await getStoredToken();
@@ -2934,6 +2998,7 @@
           } catch (_) {}
           syncTestBanner();
           state.statusData = null;
+          state.p1StatusInFlight = null;
           state.p8StatusInFlight = null;
           state.p8CardInFlight = null;
           enterP1();
@@ -2952,6 +3017,7 @@
           } catch (_) {}
           syncTestBanner();
           state.statusData = null;
+          state.p1StatusInFlight = null;
           state.p8StatusInFlight = null;
           state.p8CardInFlight = null;
           enterP1();

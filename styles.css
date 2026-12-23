@@ -261,6 +261,19 @@ body.theme-warn { background: var(--warn-bg); }
   );
 }
 
+.viewfinder-status {
+  position: absolute;
+  inset: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
 .camera-fallback {
   margin: 16px 0;
   padding: 16px;
