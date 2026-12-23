@@ -36,6 +36,7 @@
 
   var state = {
     entryMode: document.body.getAttribute('data-entry') === 'url' ? 'url' : 'app',
+    currentScreen: '',
     statusData: null,
     pendingQr: null,
     pendingQrScannedAt: 0,
@@ -50,10 +51,16 @@
     mediaStream: null,
     scanTimer: null,
     isScanning: false,
+    cameraSessionId: 0,
     barcodeDetector: null,
     useNativeDetector: false,
     offscreenCanvas: null,
-    offscreenCtx: null
+    offscreenCtx: null,
+    p8Seq: 0,
+    p8Active: false,
+    p8Overlay: null,
+    p8StatusInFlight: null,
+    p8CardInFlight: null
   };
 
   // ===== 環境與測試模式管理 =====
@@ -96,6 +103,8 @@
       } catch (_) {}
       syncTestBanner();
       state.statusData = null;
+      state.p8StatusInFlight = null;
+      state.p8CardInFlight = null;
       state.pendingQr = null;
       state.reapplyMode = false;
       enterP1();
@@ -309,8 +318,11 @@
     }
   }
 
-  function clearTimersAndCamera() {
+  function clearTimersAndCamera(keepP8) {
     if (isManualMode()) return;
+    if (!keepP8) {
+      cancelActiveP8();
+    }
     if (state.autoReturnTimer) {
       window.clearTimeout(state.autoReturnTimer);
       state.autoReturnTimer = null;
@@ -581,10 +593,170 @@
     showModal('改用主畫面 App（選用）', body, [{ label: '知道了', style: 'pri' }]);
   }
 
+  function fillP8LoadingContent(targetEl, ym, onBack) {
+    var prevScreen = elScreen;
+    elScreen = targetEl;
+    try {
+      elScreen.textContent = '';
+      elScreen.appendChild(
+        el('div', { className: 'p8-top' }, [
+          el('button', { className: 'back-link', type: 'button', text: '‹ 返回', onClick: onBack })
+        ])
+      );
+      appendBrand(true);
+      elScreen.appendChild(el('div', { className: 'spinner' }));
+      elScreen.appendChild(el('p', { className: 'who', text: '載入打卡卡片中' + (ym ? '（' + ym + '）' : '') + '…' }));
+      appendCopyright();
+    } finally {
+      elScreen = prevScreen;
+    }
+  }
+
+  function showP8StatusOverlay(ym, onBack) {
+    if (isManualMode() || !document.body) return;
+    hideP8StatusOverlay(false);
+
+    var bgTarget =
+      elScreen && elScreen.parentNode && elScreen.parentNode !== document.body
+        ? elScreen.parentNode
+        : elScreen;
+    var savedScrollY =
+      typeof window.scrollY === 'number'
+        ? window.scrollY
+        : document.documentElement && typeof document.documentElement.scrollTop === 'number'
+          ? document.documentElement.scrollTop
+          : 0;
+    var savedBgAriaHidden = null;
+    var savedBgInert = false;
+    var savedTabIndexes = [];
+
+    if (bgTarget) {
+      savedBgAriaHidden = typeof bgTarget.getAttribute === 'function' ? bgTarget.getAttribute('aria-hidden') : null;
+      savedBgInert = !!bgTarget.inert;
+      bgTarget.inert = true;
+      if (typeof bgTarget.setAttribute === 'function') {
+        bgTarget.setAttribute('inert', '');
+        bgTarget.setAttribute('aria-hidden', 'true');
+      }
+      if (typeof bgTarget.querySelectorAll === 'function') {
+        var focusTags = ['button', 'input'];
+        for (var ti = 0; ti < focusTags.length; ti++) {
+          var nodes = bgTarget.querySelectorAll(focusTags[ti]) || [];
+          for (var i = 0; i < nodes.length; i++) {
+            var node = nodes[i];
+            var prevTi = typeof node.getAttribute === 'function' ? node.getAttribute('tabindex') : null;
+            savedTabIndexes.push({ el: node, prev: prevTi });
+            if (typeof node.setAttribute === 'function') {
+              node.setAttribute('tabindex', '-1');
+            }
+          }
+        }
+      }
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        try {
+          document.activeElement.blur();
+        } catch (_) {}
+      }
+    }
+
+    var overlay = el('div', {
+      id: 'p8-loading-overlay',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': '載入打卡卡片中',
+      tabindex: '-1',
+      style: 'position:fixed;inset:0;z-index:900;background:#FAF7ED;color:var(--ink);overflow-y:auto'
+    });
+    var shell = el('div', { className: 'app-shell' });
+    var scr = el('div', { className: 'screen left' });
+    fillP8LoadingContent(scr, ym, onBack);
+    shell.appendChild(scr);
+    overlay.appendChild(shell);
+    document.body.appendChild(overlay);
+    if (typeof overlay.focus === 'function') {
+      try {
+        overlay.focus();
+      } catch (_) {}
+    }
+
+    state.p8Overlay = {
+      el: overlay,
+      bgTarget: bgTarget,
+      savedScrollY: savedScrollY,
+      savedBgAriaHidden: savedBgAriaHidden,
+      savedBgInert: savedBgInert,
+      savedTabIndexes: savedTabIndexes
+    };
+  }
+
+  function hideP8StatusOverlay(restoreScroll) {
+    var ov = state.p8Overlay;
+    if (!ov) return;
+    state.p8Overlay = null;
+    if (ov.el && ov.el.parentNode) {
+      ov.el.parentNode.removeChild(ov.el);
+    }
+    if (ov.bgTarget) {
+      ov.bgTarget.inert = ov.savedBgInert;
+      if (!ov.savedBgInert && typeof ov.bgTarget.removeAttribute === 'function') {
+        ov.bgTarget.removeAttribute('inert');
+      }
+      if (ov.savedBgAriaHidden === null) {
+        if (typeof ov.bgTarget.removeAttribute === 'function') {
+          ov.bgTarget.removeAttribute('aria-hidden');
+        }
+      } else if (typeof ov.bgTarget.setAttribute === 'function') {
+        ov.bgTarget.setAttribute('aria-hidden', ov.savedBgAriaHidden);
+      }
+      for (var i = 0; i < ov.savedTabIndexes.length; i++) {
+        var rec = ov.savedTabIndexes[i];
+        if (rec.prev === null) {
+          if (typeof rec.el.removeAttribute === 'function') {
+            rec.el.removeAttribute('tabindex');
+          }
+        } else if (typeof rec.el.setAttribute === 'function') {
+          rec.el.setAttribute('tabindex', rec.prev);
+        }
+      }
+    }
+    if (restoreScroll) {
+      if (typeof window.scrollTo === 'function') {
+        try {
+          window.scrollTo(0, ov.savedScrollY);
+        } catch (_) {}
+      } else if (document.documentElement && typeof document.documentElement.scrollTop === 'number') {
+        document.documentElement.scrollTop = ov.savedScrollY;
+      }
+    }
+  }
+
+  function cancelActiveP8() {
+    state.p8Seq = (state.p8Seq || 0) + 1;
+    state.p8Active = false;
+    hideP8StatusOverlay(false);
+  }
+
+  function reloadMyCardAfterBackfill(ym) {
+    state.p8Active = false;
+    state.p8CardInFlight = null;
+    openMyCard(ym);
+  }
+
   async function openMyCard(targetMonth) {
+    if (typeof isManualMode === 'function' && isManualMode()) return;
+    if (state.p8Active) return;
+    state.p8Active = true;
+    var mySeq = (state.p8Seq || 0) + 1;
+    state.p8Seq = mySeq;
+    var usedOverlay = false;
+    var stoppedP1Camera = false;
+    var startedFromP1 = state.currentScreen === 'P1';
+
     try {
       var token = await getStoredToken();
+      if (mySeq !== state.p8Seq) return;
       if (!token) {
+        state.p8Active = false;
         showModal('尚未綁定手機', '這支手機還沒綁定，請先掃描現場 QR Code 申請綁定。', [{ label: '知道了', style: 'pri' }]);
         return;
       }
@@ -592,36 +764,128 @@
       // 確認目前連線的 API 是否已開放 myCard 能力（正式 API 未升級前維持「第 6 階段開放」提示）
       var st = state.statusData;
       if (!st) {
-        var stRes = await callApi({ action: 'status', token: token });
+        if (startedFromP1 && typeof stopCamera === 'function') {
+          stopCamera();
+          stoppedP1Camera = true;
+        }
+        if (typeof showP8StatusOverlay === 'function') {
+          usedOverlay = true;
+          showP8StatusOverlay(targetMonth || '', function () {
+            if (mySeq !== state.p8Seq) return;
+            state.p8Seq = (state.p8Seq || 0) + 1;
+            state.p8Active = false;
+            hideP8StatusOverlay(true);
+            if (stoppedP1Camera && typeof renderP1Screen === 'function') {
+              renderP1Screen();
+            }
+          });
+        }
+
+        var envKey = typeof getActiveEnvName === 'function' ? getActiveEnvName() : 'prod';
+        var stEntry = state.p8StatusInFlight;
+        if (!stEntry || stEntry.token !== token || stEntry.env !== envKey) {
+          var stPromise = Promise.resolve().then(function () {
+            return callApi({ action: 'status', token: token });
+          });
+          stEntry = { token: token, env: envKey, promise: stPromise };
+          state.p8StatusInFlight = stEntry;
+          var clearStEntry = function () {
+            if (state.p8StatusInFlight === stEntry) state.p8StatusInFlight = null;
+          };
+          stPromise.then(clearStEntry, clearStEntry);
+        }
+
+        var stRes = await stEntry.promise;
+        if (mySeq !== state.p8Seq) return;
+
         if (stRes && stRes.ok) {
           st = stRes;
           state.statusData = stRes;
         } else {
+          state.p8Active = false;
+          if (usedOverlay && typeof hideP8StatusOverlay === 'function') {
+            hideP8StatusOverlay(true);
+            usedOverlay = false;
+          }
+          if (stoppedP1Camera && typeof renderP1Screen === 'function') {
+            stoppedP1Camera = false;
+            renderP1Screen();
+          }
           showModal('無法載入', (stRes && stRes.message) || '網路連線異常，請稍後再試。', [{ label: '知道了', style: 'pri' }]);
           return;
         }
       }
 
       if (!st.capabilities || !st.capabilities.myCard) {
+        state.p8Active = false;
+        if (usedOverlay && typeof hideP8StatusOverlay === 'function') {
+          hideP8StatusOverlay(true);
+          usedOverlay = false;
+        }
+        if (stoppedP1Camera && typeof renderP1Screen === 'function') {
+          stoppedP1Camera = false;
+          renderP1Screen();
+        }
         showMyCardPlaceholder();
         return;
       }
 
       if (st.deviceStatus === '待核准') {
+        state.p8Active = false;
+        if (usedOverlay && typeof hideP8StatusOverlay === 'function') {
+          hideP8StatusOverlay(true);
+          usedOverlay = false;
+        }
+        if (stoppedP1Camera && typeof renderP1Screen === 'function') {
+          stoppedP1Camera = false;
+          renderP1Screen();
+        }
         showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri' }]);
         return;
       }
       if (!st.bound) {
+        state.p8Active = false;
+        if (usedOverlay && typeof hideP8StatusOverlay === 'function') {
+          hideP8StatusOverlay(true);
+          usedOverlay = false;
+        }
+        if (stoppedP1Camera && typeof renderP1Screen === 'function') {
+          stoppedP1Camera = false;
+          renderP1Screen();
+        }
         showModal('尚未綁定手機', '這支手機目前無法查看打卡卡片，請重新掃描現場 QR Code。', [{ label: '知道了', style: 'pri' }]);
         return;
       }
 
+      stoppedP1Camera = false;
       renderP8Loading(targetMonth || '');
-      var payload = { action: 'myCard', token: token };
-      if (targetMonth) payload.month = targetMonth;
-      var res = await callApi(payload);
+      if (usedOverlay && typeof hideP8StatusOverlay === 'function') {
+        hideP8StatusOverlay(false);
+        usedOverlay = false;
+      }
+
+      var cardEnvKey = typeof getActiveEnvName === 'function' ? getActiveEnvName() : 'prod';
+      var monthKey = targetMonth || '';
+      var cardEntry = state.p8CardInFlight;
+      if (!cardEntry || cardEntry.token !== token || cardEntry.month !== monthKey || cardEntry.env !== cardEnvKey) {
+        var payload = { action: 'myCard', token: token };
+        if (targetMonth) payload.month = targetMonth;
+        var cardPromise = Promise.resolve().then(function () {
+          return callApi(payload);
+        });
+        cardEntry = { token: token, month: monthKey, env: cardEnvKey, promise: cardPromise };
+        state.p8CardInFlight = cardEntry;
+        var clearCardEntry = function () {
+          if (state.p8CardInFlight === cardEntry) state.p8CardInFlight = null;
+        };
+        cardPromise.then(clearCardEntry, clearCardEntry);
+      }
+
+      var res = await cardEntry.promise;
+      if (mySeq !== state.p8Seq) return;
 
       if (!res || !res.ok) {
+        state.p8Active = false;
         var code = (res && res.code) || 'SERVER_ERROR';
         if (code === 'NOT_APPROVED') {
           showModal('尚未核准', '手機核准後才能查看打卡卡片。', [{ label: '知道了', style: 'pri', onClick: enterP1 }]);
@@ -635,26 +899,29 @@
         return;
       }
 
+      state.p8Active = false;
       renderP8(res.card);
     } catch (_) {
+      if (mySeq !== state.p8Seq) return;
+      state.p8Active = false;
+      if (usedOverlay && typeof hideP8StatusOverlay === 'function') {
+        hideP8StatusOverlay(true);
+        usedOverlay = false;
+      }
+      if (stoppedP1Camera && typeof renderP1Screen === 'function') {
+        stoppedP1Camera = false;
+        renderP1Screen();
+      }
       showModal('無法載入', '無法載入，請稍後再試。', [{ label: '知道了', style: 'pri' }]);
     }
   }
 
   function renderP8Loading(ym) {
-    clearTimersAndCamera();
+    clearTimersAndCamera(true);
+    state.currentScreen = 'P8_LOADING';
     setTheme('');
     elScreen.classList.add('left');
-    elScreen.textContent = '';
-    elScreen.appendChild(
-      el('div', { className: 'p8-top' }, [
-        el('button', { className: 'back-link', type: 'button', text: '‹ 返回', onClick: enterP1 })
-      ])
-    );
-    appendBrand(true);
-    elScreen.appendChild(el('div', { className: 'spinner' }));
-    elScreen.appendChild(el('p', { className: 'who', text: '載入打卡卡片中' + (ym ? '（' + ym + '）' : '') + '…' }));
-    appendCopyright();
+    fillP8LoadingContent(elScreen, ym, enterP1);
   }
 
   function generateBackfillRequestKey() {
@@ -857,7 +1124,7 @@
         }
         closeSelf();
         showP8Toast('已送出，等總務處核准');
-        openMyCard(card.yearMonth);
+        reloadMyCardAfterBackfill(card.yearMonth);
       }
     });
 
@@ -929,7 +1196,7 @@
         }
         closeSelf();
         showP8Toast('已撤回補登申請');
-        openMyCard(card.yearMonth);
+        reloadMyCardAfterBackfill(card.yearMonth);
       }
     });
 
@@ -940,6 +1207,7 @@
 
   function renderP8(card) {
     clearTimersAndCamera();
+    state.currentScreen = 'P8';
     setTheme('');
     elScreen.classList.add('left');
     elScreen.textContent = '';
@@ -1368,6 +1636,7 @@
   }
 
   function stopCamera() {
+    state.cameraSessionId = (state.cameraSessionId || 0) + 1;
     state.isScanning = false;
     if (state.scanTimer) {
       window.clearTimeout(state.scanTimer);
@@ -1405,6 +1674,7 @@
   function startCameraInto(videoEl, onDecoded, onError) {
     if (isManualMode()) return;
     stopCamera();
+    var camSession = state.cameraSessionId;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       onError('unsupported');
       return;
@@ -1412,6 +1682,7 @@
 
     initBarcodeDetector()
       .then(function (ready) {
+        if (camSession !== state.cameraSessionId) return null;
         if (!ready) {
           throw { name: 'scanner_unavailable' };
         }
@@ -1425,6 +1696,15 @@
         });
       })
       .then(function (stream) {
+        if (!stream) return null;
+        if (camSession !== state.cameraSessionId) {
+          if (typeof stream.getTracks === 'function') {
+            stream.getTracks().forEach(function (t) {
+              t.stop();
+            });
+          }
+          return null;
+        }
         state.mediaStream = stream;
         videoEl.srcObject = stream;
         videoEl.setAttribute('playsinline', '');
@@ -1433,19 +1713,22 @@
         return videoEl.play();
       })
       .then(function () {
+        if (camSession !== state.cameraSessionId || !state.mediaStream) return;
         state.isScanning = true;
         var loop = async function () {
-          if (!state.isScanning) return;
+          if (!state.isScanning || camSession !== state.cameraSessionId) return;
           try {
             var decoded = null;
             if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
               if (state.useNativeDetector && state.barcodeDetector) {
                 try {
                   var res = await state.barcodeDetector.detect(videoEl);
+                  if (!state.isScanning || camSession !== state.cameraSessionId) return;
                   if (res && res.length > 0 && res[0].rawValue) {
                     decoded = res[0].rawValue;
                   }
                 } catch (_) {
+                  if (!state.isScanning || camSession !== state.cameraSessionId) return;
                   state.useNativeDetector = false;
                   decoded = decodeFrameWithJsQR(videoEl);
                 }
@@ -1454,16 +1737,19 @@
               }
             }
             if (decoded) {
+              if (!state.isScanning || camSession !== state.cameraSessionId) return;
               stopCamera();
               onDecoded(decoded);
               return;
             }
           } catch (_) {}
+          if (!state.isScanning || camSession !== state.cameraSessionId) return;
           state.scanTimer = window.setTimeout(loop, 150);
         };
         loop();
       })
       .catch(function (err) {
+        if (camSession !== state.cameraSessionId) return;
         stopCamera();
         onError(err && err.name ? err.name : 'denied');
       });
@@ -1472,6 +1758,7 @@
   // ===== 畫面：載入中 =====
   function renderLoading(message) {
     clearTimersAndCamera();
+    state.currentScreen = 'LOADING';
     setTheme('');
     elScreen.textContent = '';
     appendBrand(true);
@@ -1562,6 +1849,7 @@
 
   function renderP1Screen() {
     clearTimersAndCamera();
+    state.currentScreen = 'P1';
     setTheme('');
     elScreen.textContent = '';
     appendBrand();
@@ -1703,6 +1991,7 @@
 
   // ===== 核心打卡流程（流程一：方式一與方式二共用） =====
   async function handleScannedQr(qr) {
+    cancelActiveP8();
     state.pendingQr = qr;
     state.pendingQrScannedAt = Date.now();
     var token = await getStoredToken();
@@ -1809,6 +2098,7 @@
   // ===== 畫面：P2 成功 =====
   function renderP2(res) {
     clearTimersAndCamera();
+    state.currentScreen = 'P2';
     setTheme('ok');
     vibrate(80);
     elScreen.textContent = '';
@@ -1951,6 +2241,7 @@
   // ===== 畫面：P3 失敗（共用版型，文案嚴格對齊 SPEC.md §6.3） =====
   function renderP3(err) {
     clearTimersAndCamera();
+    state.currentScreen = 'P3';
     setTheme('bad');
     vibrate([80, 80, 80]);
     elScreen.textContent = '';
@@ -2177,6 +2468,7 @@
   // ===== 畫面：P4 未綁定提示（含 v1.1 綁定在哪一邊說明與隱私聲明） =====
   function renderP4() {
     clearTimersAndCamera();
+    state.currentScreen = 'P4';
     setTheme('');
     elScreen.textContent = '';
     appendBrand();
@@ -2254,6 +2546,7 @@
 
   function renderP5() {
     clearTimersAndCamera();
+    state.currentScreen = 'P5';
     setTheme('');
     elScreen.classList.add('left');
     elScreen.textContent = '';
@@ -2437,6 +2730,7 @@
 
   function renderAlreadyActiveBound() {
     clearTimersAndCamera();
+    state.currentScreen = 'ALREADY_BOUND';
     setTheme('ok');
     vibrate(80);
     elScreen.textContent = '';
@@ -2461,6 +2755,7 @@
   // ===== 畫面：P6 申請已送出（待核准） =====
   function renderP6(info) {
     clearTimersAndCamera();
+    state.currentScreen = 'P6';
     setTheme('warn');
     vibrate(80);
     elScreen.textContent = '';
@@ -2590,6 +2885,7 @@
   // ===== 隱藏測試模式設定畫面（僅能手動輸入 ?test-setup=1 進入，畫面無任何連結） =====
   function renderTestSetup() {
     clearTimersAndCamera();
+    state.currentScreen = 'TEST_SETUP';
     setTheme('');
     elScreen.classList.add('left');
     elScreen.textContent = '';
@@ -2638,6 +2934,8 @@
           } catch (_) {}
           syncTestBanner();
           state.statusData = null;
+          state.p8StatusInFlight = null;
+          state.p8CardInFlight = null;
           enterP1();
         }
       })
@@ -2654,6 +2952,8 @@
           } catch (_) {}
           syncTestBanner();
           state.statusData = null;
+          state.p8StatusInFlight = null;
+          state.p8CardInFlight = null;
           enterP1();
         }
       })
@@ -2664,6 +2964,7 @@
   function renderForManual(targetEl, spec) {
     if (!isManualMode() || !targetEl || !spec) return;
     var prevScreen = elScreen;
+    var prevCurrentScreen = state.currentScreen;
     var prevEntryMode = state.entryMode;
     var prevStatusData = state.statusData;
     var prevRoster = state.roster;
@@ -2724,6 +3025,7 @@
       }
     } finally {
       elScreen = prevScreen;
+      state.currentScreen = prevCurrentScreen;
       state.entryMode = prevEntryMode;
       state.statusData = prevStatusData;
       state.roster = prevRoster;
