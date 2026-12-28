@@ -29,6 +29,7 @@
     (document.body && document.body.getAttribute('data-entry') === 'manual') ||
     window.__PUNCH_CLOCK_MANUAL_MODE__ === true;
   var manualOverrides = null;
+  var activeConfirmCleanup = null;
 
   function isManualMode() {
     return manualMode;
@@ -334,6 +335,12 @@
     if (!keepP1 && !isPageHideEvent) {
       cancelActiveP1();
     }
+    if (!isPageHideEvent && typeof activeConfirmCleanup === 'function') {
+      var confirmCleanup = activeConfirmCleanup;
+      activeConfirmCleanup = null;
+      confirmCleanup();
+      closeModal();
+    }
     if (state.autoReturnTimer) {
       window.clearTimeout(state.autoReturnTimer);
       state.autoReturnTimer = null;
@@ -504,6 +511,14 @@
     return device + ' · ' + browser;
   }
 
+  function formatDurationMinutes(minutes) {
+    var m = Math.round(Number(minutes) || 0);
+    if (m < 60) return m + ' 分鐘';
+    var h = Math.floor(m / 60);
+    var rem = m % 60;
+    return rem === 0 ? h + ' 小時' : h + ' 小時 ' + rem + ' 分鐘';
+  }
+
   function formatDisplayDate(dateStr, weekday) {
     var m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) {
@@ -576,7 +591,9 @@
   }
 
   function closeModal() {
-    elModalBackdrop.classList.add('hidden');
+    if (elModalBackdrop) {
+      elModalBackdrop.classList.add('hidden');
+    }
   }
 
   function showMyCardPlaceholder() {
@@ -2084,37 +2101,47 @@
     );
   }
 
-  async function runPunchWithQr(qr, isRetry) {
+  async function runPunchWithQr(qr, isRetry, opts) {
+    var isConfirmed = !!(opts && opts.confirmed === true);
+    var reusedLoc = opts && opts.loc ? opts.loc : null;
+    if (opts && opts.loc) opts.loc = null;
+
     state.pendingQr = qr;
     if (!state.pendingQrScannedAt) state.pendingQrScannedAt = Date.now();
     state.lastRetryFn = function () {
-      return runPunchWithQr(qr, true);
+      return runPunchWithQr(qr, true, isConfirmed ? { confirmed: true } : undefined);
     };
-    renderLoading('正在確認位置…');
 
-    var loc;
-    if (isRetry) {
-      var pair = await Promise.all([getLocationSampled(), delayMs(350)]);
-      loc = pair[0];
+    var loc = null;
+    if (reusedLoc) {
+      renderLoading('正在送出打卡…');
+      loc = reusedLoc;
+      reusedLoc = null;
     } else {
-      loc = await getLocationSampled();
-    }
-    if (!loc || loc.code === 'CANCELLED') {
-      return;
-    }
-    if (!loc.ok) {
-      renderP3({
-        code: loc.code,
-        permissionState: loc.permissionState,
-        isRetry: !!isRetry
-      });
-      return;
+      renderLoading('正在確認位置…');
+      if (isRetry) {
+        var pair = await Promise.all([getLocationSampled(), delayMs(350)]);
+        loc = pair[0];
+      } else {
+        loc = await getLocationSampled();
+      }
+      if (!loc || loc.code === 'CANCELLED') {
+        return;
+      }
+      if (!loc.ok) {
+        renderP3({
+          code: loc.code,
+          permissionState: loc.permissionState,
+          isRetry: !!isRetry
+        });
+        return;
+      }
     }
 
     var sampledAccuracy = typeof loc.accuracy === 'number' && isFinite(loc.accuracy) ? loc.accuracy : null;
     var token = await getStoredToken();
     // 經緯度只送給伺服器計算距離，不保留在任何狀態或儲存空間
-    var res = await callApi({
+    var payload = {
       action: 'punch',
       token: token,
       site: qr.site,
@@ -2122,8 +2149,17 @@
       k: qr.k,
       lat: loc.lat,
       lng: loc.lng,
-      accuracy: loc.accuracy
-    });
+      accuracy: loc.accuracy,
+      confirmFlow: 1
+    };
+    if (isConfirmed) {
+      payload.confirmed = true;
+    }
+    var res = await callApi(payload);
+    var confirmLoc =
+      res && res.ok && res.needConfirm
+        ? { lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy }
+        : null;
     loc = null;
 
     if (!res || !res.ok) {
@@ -2137,6 +2173,12 @@
         errPayload.accuracy = sampledAccuracy;
       }
       renderP3(errPayload);
+      return;
+    }
+
+    if (res.needConfirm) {
+      renderPunchConfirm(qr, res, confirmLoc);
+      confirmLoc = null;
       return;
     }
 
@@ -2157,6 +2199,128 @@
     }
 
     renderP2(res);
+  }
+
+  // ===== 畫面：打卡前先確認（SPEC v1.62 §6.10） =====
+  function renderPunchConfirm(qr, res, initialLoc) {
+    clearTimersAndCamera();
+    state.currentScreen = 'PUNCH_CONFIRM';
+    setTheme('');
+    elScreen.textContent = '';
+    appendBrand();
+
+    // 座標只存區域變數（closure），絕不放進 state 或任何 storage
+    var cachedLoc =
+      initialLoc &&
+      typeof initialLoc.lat === 'number' &&
+      typeof initialLoc.lng === 'number'
+        ? { lat: initialLoc.lat, lng: initialLoc.lng, accuracy: initialLoc.accuracy }
+        : null;
+    var decided = false;
+    var expiryTimer = null;
+
+    function cleanupConfirm() {
+      cachedLoc = null;
+      if (expiryTimer !== null) {
+        window.clearTimeout(expiryTimer);
+        expiryTimer = null;
+      }
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('pagehide', onPageHide);
+      }
+      if (typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (activeConfirmCleanup === cleanupConfirm) {
+        activeConfirmCleanup = null;
+      }
+    }
+
+    function onPageHide() {
+      cleanupConfirm();
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        cleanupConfirm();
+      }
+    }
+
+    activeConfirmCleanup = cleanupConfirm;
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', onPageHide);
+    }
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    expiryTimer = window.setTimeout(cleanupConfirm, RETRY_QR_WINDOW_MS);
+
+    var title = '要再打一次卡嗎？';
+    var bodyText = '現在打的這張會記為下班卡。';
+    var confirmType = res && res.confirmType;
+    if (confirmType === 'duplicate') {
+      var dupTime = String((res && res.duplicateOfTime) || '').trim();
+      if (dupTime) {
+        title = '你剛剛已經打過卡了';
+        bodyText = '你在 ' + dupTime + ' 已經打過卡了，不用再打。';
+      }
+    } else if (confirmType === 'earlyOut') {
+      var earlyMin =
+        res && typeof res.earlyMinutes === 'number' && isFinite(res.earlyMinutes)
+          ? res.earlyMinutes
+          : 0;
+      if (earlyMin > 0) {
+        var ciTime = String((res && res.clockInTime) || '').trim();
+        var lines = [];
+        if (ciTime) {
+          lines.push('你今天 ' + ciTime + ' 已經打過上班卡。');
+        }
+        lines.push('現在打的這張會記為下班卡，');
+        lines.push('比班別早 ' + formatDurationMinutes(earlyMin) + '。');
+        bodyText = lines.join('\n');
+      }
+    }
+
+    showModal(title, bodyText, [
+      {
+        label: '不打了',
+        style: 'pri',
+        onClick: function () {
+          if (decided) return;
+          decided = true;
+          cleanupConfirm();
+          state.entryMode = 'app';
+          state.pendingQr = null;
+          state.pendingQrScannedAt = 0;
+          state.lastRetryFn = null;
+          enterP1();
+        }
+      },
+      {
+        label: '還是要打卡',
+        style: 'sec',
+        onClick: function () {
+          if (decided) return;
+          decided = true;
+          var locToUse = cachedLoc;
+          cleanupConfirm();
+          if (locToUse) {
+            runPunchWithQr(qr, false, { confirmed: true, loc: locToUse });
+            locToUse = null;
+            return;
+          }
+          if (
+            state.pendingQrScannedAt > 0 &&
+            Date.now() - state.pendingQrScannedAt <= RETRY_QR_WINDOW_MS
+          ) {
+            runPunchWithQr(qr, false, { confirmed: true });
+            return;
+          }
+          state.entryMode = 'app';
+          enterP1();
+        }
+      }
+    ]);
   }
 
   // ===== 畫面：P2 成功 =====
@@ -2191,23 +2355,45 @@
     if (res.lateMinutes > 0) {
       elScreen.appendChild(
         el('div', null, [
-          el('span', { className: 'pill warn', text: '比班別晚 ' + res.lateMinutes + ' 分鐘' })
+          el('span', { className: 'pill warn', text: '比班別晚 ' + formatDurationMinutes(res.lateMinutes) })
         ])
       );
     } else if (res.earlyMinutes > 0) {
       elScreen.appendChild(
         el('div', null, [
-          el('span', { className: 'pill warn', text: '比班別早 ' + res.earlyMinutes + ' 分鐘' })
+          el('span', { className: 'pill warn', text: '比班別早 ' + formatDurationMinutes(res.earlyMinutes) })
         ])
       );
-      if (res.showEarlyHint === true) {
-        elScreen.appendChild(
-          el('div', {
-            className: 'early-hint',
-            text: '如果你還沒要下班，可以不用理會，下班時再打一次卡，會以最後一次為準。'
-          })
-        );
+    }
+
+    var hasEarlyBox = res.showEarlyHint === true;
+    if (hasEarlyBox) {
+      var ciTime = String(res.clockInTime || '').trim();
+      var earlyTitle = el('b');
+      if (ciTime) {
+        earlyTitle.appendChild(document.createTextNode('你今天 ' + ciTime + ' 已經打過上班卡，'));
+        earlyTitle.appendChild(el('br'));
+        earlyTitle.appendChild(document.createTextNode('這張記為下班卡'));
+      } else {
+        earlyTitle.textContent = '這張記為下班卡';
       }
+      elScreen.appendChild(
+        el('div', { className: 'early-remind' }, [
+          el('i', { 'aria-hidden': 'true', text: '!' }),
+          el('div', null, [
+            earlyTitle,
+            el('p', null, [
+              el('b', { text: '還沒要下班：' }),
+              el('br'),
+              document.createTextNode('下班時再打一次卡，會以最後一次為準')
+            ]),
+            el('p', null, [
+              el('b', { text: '現在就要下班：' }),
+              document.createTextNode('不用再做什麼')
+            ])
+          ])
+        ])
+      );
     }
 
     if (res.showLateFirstHint === true) {
@@ -2257,8 +2443,10 @@
     var infoDiv = el('div', { style: 'font-size:13px' }, [document.createTextNode(distLine)]);
 
     if (state.entryMode === 'app') {
-      infoDiv.appendChild(el('br'));
-      infoDiv.appendChild(document.createTextNode('3 秒後回到首頁'));
+      if (!hasEarlyBox) {
+        infoDiv.appendChild(el('br'));
+        infoDiv.appendChild(document.createTextNode('3 秒後回到首頁'));
+      }
       elScreen.appendChild(infoDiv);
       elScreen.appendChild(
         el('button', {
@@ -2269,16 +2457,12 @@
           onClick: enterP1
         })
       );
-      if (!isManualMode()) {
+      if (!isManualMode() && !hasEarlyBox) {
         state.autoReturnTimer = window.setTimeout(enterP1, 3000);
       }
     } else {
-      // 方式一（內建相機開 /s）：停留在結果畫面，底部提供「再掃一次」與「我的打卡卡片」（SPEC §6.1、§6.5、v1.50 提醒條）
+      // 方式一（內建相機開 /s）：停留在結果畫面，底部提供「再掃一次」與「我的打卡卡片」（SPEC §6.1、§6.5；v1.62 拿掉 P2 漏打卡提醒條）
       elScreen.appendChild(infoDiv);
-      var p2Remind = buildBackfillRemindEl(res.backfillHint, res.backfillMonth);
-      if (p2Remind) {
-        elScreen.appendChild(p2Remind);
-      }
       elScreen.appendChild(
         el('div', { className: 'btn-row' }, [
           el('button', {

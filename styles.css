@@ -340,7 +340,7 @@ body.theme-warn { background: var(--warn-bg); }
 
 .pill.warn {
   background: var(--warn-bg);
-  color: var(--warn);
+  color: #8A5300;
   border: 1px solid #EED1A0;
 }
 
@@ -541,6 +541,7 @@ body.theme-warn { background: var(--warn-bg); }
   font-size: 15px;
   color: var(--ink-2);
   margin: 0 0 16px;
+  white-space: pre-line;
 }
 
 /* 隱藏測試模式設定畫面（僅透過 ?test-setup=1 進入） */
@@ -1119,8 +1120,8 @@ body.theme-warn { background: var(--warn-bg); }
   color: #FFF6DF;
 }
 
-/* 提醒保留淺黃與原框，13px 字採補登的深黃褐色。重複打卡用淺綠區分。 */
-.screen.ok .pill.warn { color: #7A4A06; }
+/* 提醒保留淺黃與原框，字色依 SPEC v1.62 §6.10 為 #8A5300。重複打卡用淺綠區分。 */
+.screen.ok .pill.warn { color: #8A5300; }
 .screen.ok .pill.info {
   background: var(--bg);
   color: var(--ink);
@@ -1128,6 +1129,60 @@ body.theme-warn { background: var(--warn-bg); }
 .screen.ok .early-hint {
   color: #FFF6DF;
   margin-inline: auto; /* SPEC v1.54 §0.1：早退說明置中 */
+}
+
+/* SPEC v1.62 §6.10：太早下班卡黃框提示（沿用 .bf-remind 配色，不可點，深底不被 .screen.ok 蓋掉） */
+.early-remind,
+.screen.ok .early-remind {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  background: #FBF1DE;
+  color: #6B4105;
+  border: 1.5px solid #B98324;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  line-height: 1.5;
+}
+
+.early-remind > i {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #6B4105;
+  color: #FFFFFF;
+  font: 700 13px/20px var(--sans);
+  text-align: center;
+  font-style: normal;
+}
+
+.early-remind b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6B4105;
+}
+
+.early-remind p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: #6B4105;
+}
+
+.early-remind p:first-of-type {
+  margin-top: 6px;
+}
+
+.early-remind p b {
+  display: inline;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 /* 首次打卡說明原本只有深黃字。加緊湊、置中的淺黃小方塊，

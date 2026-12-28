@@ -223,6 +223,23 @@
     }
   };
 
+  var DEMO_STATUS_APPLY = {
+    ok: true,
+    bound: true,
+    staffName: '王小明',
+    staff: { name: '王小明' },
+    backfillHint: 'apply',
+    backfillMonth: '2026-12',
+    today: {
+      date: '2026-12-16',
+      weekday: '三',
+      isWorking: true,
+      shift: { name: '早班', startTime: '07:30', endTime: '16:30' },
+      clockIn: '07:55',
+      clockOut: ''
+    }
+  };
+
   var DEMO_STATUS_OVERDUE = {
     ok: true,
     bound: true,
@@ -439,12 +456,25 @@
       chapter: 3,
       container: 'c3-ok',
       title: '下班早退',
-      when: '你比班別結束時間早打下班卡。',
+      when: '下班卡比班別早，會寫早了多久。',
       todo: '還沒要下班可以不用理它，下班時再打一次，系統以最後一次為準。',
       spec: {
         screen: 'P2',
         entryMode: 'url',
-        data: { title: '下班打卡完成', punchType: '下班', time: '15:42', staffName: '王小明', date: '2026-12-11', weekday: '五', earlyMinutes: 18, showEarlyHint: true, distance: 23 }
+        data: { title: '下班打卡完成', punchType: '下班', time: '15:42', staffName: '王小明', date: '2026-12-11', weekday: '五', earlyMinutes: 18, showEarlyHint: false, distance: 23 }
+      }
+    },
+    {
+      id: 'ok-early-rescan',
+      chapter: 3,
+      container: 'c3-ok',
+      title: '太早又打一次卡',
+      when: '早上打過上班卡，又再掃一次。系統會先問「要再打一次卡嗎？」，按「不打了」就不會記錄；按「還是要打卡」才會看到這個畫面。',
+      todo: '還沒要下班：下班時再打一次卡就好。',
+      spec: {
+        screen: 'P2',
+        entryMode: 'url',
+        data: { title: '下班打卡完成', punchType: '下班', time: '08:15', staffName: '王小明', date: '2026-12-11', weekday: '五', earlyMinutes: 525, showEarlyHint: true, clockInTime: '08:00', distance: 23 }
       }
     },
     {
@@ -452,7 +482,7 @@
       chapter: 3,
       container: 'c3-ok',
       title: '重複打卡',
-      when: '你在很短的時間內又掃了一次。',
+      when: '你在很短的時間內又掃了一次。10 分鐘內又掃，系統會先問你要不要打。',
       todo: '不用擔心，系統只算一次。',
       spec: {
         screen: 'P2',
@@ -676,22 +706,13 @@
       chapter: 3,
       container: 'c3-fill',
       title: '提醒：你有漏打的卡',
-      when: '有漏打的卡，而且還在申請期限內。打卡完成畫面和 App 掃描畫面都會出現。',
+      when: '有漏打的卡，而且還在申請期限內。只在 App 掃描畫面出現。',
       todo: '點黃色提醒條打開打卡卡片，按紅框「＋補登」申請（見第 5 章）。',
       spec: {
-        screen: 'P2',
-        entryMode: 'url',
-        data: {
-          title: '上班打卡完成',
-          punchType: '上班',
-          time: '07:55',
-          staffName: '王小明',
-          date: '2026-12-16',
-          weekday: '三',
-          distance: 23,
-          backfillHint: 'apply',
-          backfillMonth: '2026-12'
-        }
+        screen: 'P1',
+        entryMode: 'app',
+        statusData: DEMO_STATUS_APPLY,
+        useWallViewfinder: true
       }
     },
     {
@@ -727,9 +748,7 @@
           weekday: '三',
           earlyMinutes: 205,
           showLateFirstHint: true,
-          distance: 23,
-          backfillHint: 'apply',
-          backfillMonth: '2026-12'
+          distance: 23
         }
       }
     },
