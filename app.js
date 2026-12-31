@@ -1004,14 +1004,16 @@
     }, 3500);
   }
 
-  function openBackfillApplyModal(card, dayObj, kind) {
+  function openBackfillApplyModal(card, dayObj, kind, opts) {
     if (isManualMode()) return;
+    opts = opts || {};
     var existing = document.getElementById('bf-modal-backdrop');
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
     var requestKey = generateBackfillRequestKey();
-    var selectedReason = '';
     var reasonOpts = ['忘記打卡', '手機沒電或沒帶', '手機或網路問題', '其他'];
+    var selectedReason =
+      opts.defaultReason && reasonOpts.indexOf(opts.defaultReason) !== -1 ? opts.defaultReason : '';
 
     var backdrop = el('div', { id: 'bf-modal-backdrop', className: 'bf-backdrop' });
     var modal = el('div', { className: 'bf-modal', role: 'dialog', 'aria-modal': 'true' });
@@ -1028,6 +1030,9 @@
       value: ''
     });
     modal.appendChild(timeInput);
+    if (opts.timeSubHint) {
+      modal.appendChild(el('div', { className: 'bf-time-sub', text: opts.timeSubHint }));
+    }
 
     modal.appendChild(el('div', { className: 'bf-lab', text: '原因' }));
     var optButtons = [];
@@ -1036,14 +1041,14 @@
       type: 'text',
       maxlength: '50',
       placeholder: '請簡述原因（最多 50 字）',
-      style: 'display:none'
+      style: selectedReason === '其他' ? 'display:block' : 'display:none'
     });
 
     reasonOpts.forEach(function (label) {
       var optBtn = el(
         'button',
         {
-          className: 'bf-opt',
+          className: selectedReason === label ? 'bf-opt on' : 'bf-opt',
           type: 'button',
           onClick: function () {
             selectedReason = label;
@@ -1070,7 +1075,17 @@
       if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
     }
 
-    var cancelBtn = el('button', { className: 'bf-btn sec', type: 'button', text: '取消', onClick: closeSelf });
+    var cancelBtn = el('button', {
+      className: 'bf-btn sec',
+      type: 'button',
+      text: '取消',
+      onClick: function () {
+        closeSelf();
+        if (typeof opts.onCancel === 'function') {
+          opts.onCancel();
+        }
+      }
+    });
     var submitBtn = el('button', {
       className: 'bf-btn pri',
       type: 'button',
@@ -1152,14 +1167,81 @@
           return;
         }
         closeSelf();
-        showP8Toast('已送出，等總務處核准');
-        reloadMyCardAfterBackfill(card.yearMonth);
+        if (typeof opts.onSuccess === 'function') {
+          opts.onSuccess(timeVal, res);
+        } else {
+          showP8Toast('已送出，等總務處核准');
+          reloadMyCardAfterBackfill(card.yearMonth);
+        }
       }
     });
 
     modal.appendChild(el('div', { className: 'bf-btns' }, [cancelBtn, submitBtn]));
     backdrop.appendChild(modal);
     document.body.appendChild(backdrop);
+  }
+
+  // ===== 畫面：送出今日上班補登完成提示（SPEC v1.65 §6.11 截圖-3） =====
+  function renderBackfillSubmitted(info) {
+    clearTimersAndCamera();
+    state.currentScreen = 'BACKFILL_DONE';
+    setTheme('ok');
+    vibrate(80);
+    elScreen.textContent = '';
+    appendBrand();
+
+    elScreen.appendChild(el('div', { className: 'status-icon ok', text: '✓' }));
+    elScreen.appendChild(el('div', { className: 'title-lg', text: '已送出今日上班補登申請' }));
+    elScreen.appendChild(
+      el('div', null, [
+        el('span', { className: 'pill warn', text: '待總務處核准' })
+      ])
+    );
+    elScreen.appendChild(el('div', { className: 'big-time', text: info.time || '--:--' }));
+
+    var metaParts = [];
+    if (info.staffName) metaParts.push(info.staffName);
+    metaParts.push(formatShortMD(info.date) + '（' + (info.weekday || '') + '）上班');
+    elScreen.appendChild(
+      el('div', {
+        style: 'font-size:15px;margin-top:4px;opacity:0.9',
+        text: metaParts.join(' · ')
+      })
+    );
+
+    elScreen.appendChild(
+      el('div', { className: 'ok-note-card' }, [
+        el('ul', null, [
+          el('li', { text: '等總務處核准即可，今天沒有記遲到。' }),
+          el('li', { text: '下班時照常掃 QR 打下班卡。' })
+        ])
+      ])
+    );
+
+    elScreen.appendChild(el('div', { className: 'spacer' }));
+
+    // v1.65：用手機相機掃 QR 為「我的打卡卡片」＋「再掃一次」；在 App 裡掃為「我的打卡卡片」＋「完成」（不自動 3 秒返回）
+    var rightLabel = info.entryMode === 'app' ? '完成' : '再掃一次';
+    elScreen.appendChild(
+      el('div', { className: 'btn-row' }, [
+        el('button', {
+          className: 'btn sec-ok',
+          type: 'button',
+          text: '我的打卡卡片',
+          onClick: function () { openMyCard(); }
+        }),
+        el('button', {
+          className: 'btn pri',
+          type: 'button',
+          text: rightLabel,
+          onClick: function () {
+            state.entryMode = 'app';
+            enterP1();
+          }
+        })
+      ])
+    );
+    appendCopyright();
   }
 
   function openBackfillPendingModal(card, dayObj, kind, req) {
@@ -2150,7 +2232,7 @@
       lat: loc.lat,
       lng: loc.lng,
       accuracy: loc.accuracy,
-      confirmFlow: 1
+      confirmFlow: 2
     };
     if (isConfirmed) {
       payload.confirmed = true;
@@ -2255,9 +2337,14 @@
     }
     expiryTimer = window.setTimeout(cleanupConfirm, RETRY_QR_WINDOW_MS);
 
+    var savedEntryMode = state.entryMode;
     var title = '要再打一次卡嗎？';
     var bodyText = '現在打的這張會記為下班卡。';
+    var primaryLabel = '不打了';
+    var secondaryLabel = '還是要打卡';
     var confirmType = res && res.confirmType;
+    var isLateClockIn = false;
+
     if (confirmType === 'duplicate') {
       var dupTime = String((res && res.duplicateOfTime) || '').trim();
       if (dupTime) {
@@ -2279,25 +2366,85 @@
         lines.push('比班別早 ' + formatDurationMinutes(earlyMin) + '。');
         bodyText = lines.join('\n');
       }
+    } else if (confirmType === 'lateClockIn') {
+      var lateMin =
+        res && typeof res.lateMinutes === 'number' && isFinite(res.lateMinutes)
+          ? res.lateMinutes
+          : 0;
+      var curT = String((res && res.currentTime) || '').trim();
+      var shiftStart = String((res && res.shiftStartTime) || '').trim();
+      if (lateMin > 0 && curT && shiftStart && res && res.date) {
+        isLateClockIn = true;
+        title = '忘記打上班卡了嗎？';
+        bodyText =
+          '現在是 ' +
+          curT +
+          '，比今天上班時間（' +
+          shiftStart +
+          '）晚了 ' +
+          formatDurationMinutes(lateMin) +
+          '。\n請問你是早上忘了打卡，還是剛到班？';
+        primaryLabel = '早上忘了打，申請補登';
+        secondaryLabel = '我剛到班，現在打卡';
+      }
+    } else if (confirmType === 'pendingClockInBackfill') {
+      var pendingT = String((res && res.pendingTime) || '').trim();
+      if (pendingT) {
+        title = '今天已經申請上班補登了';
+        bodyText =
+          '你今天已經送出上班補登申請（' +
+          pendingT +
+          '，待總務處核准），不用再打卡。\n下班時再掃 QR 即可。';
+        primaryLabel = '知道了（不打卡）';
+        secondaryLabel = '還是要現在打卡';
+      }
     }
 
     showModal(title, bodyText, [
       {
-        label: '不打了',
+        label: primaryLabel,
         style: 'pri',
         onClick: function () {
           if (decided) return;
           decided = true;
           cleanupConfirm();
-          state.entryMode = 'app';
           state.pendingQr = null;
           state.pendingQrScannedAt = 0;
           state.lastRetryFn = null;
+          if (isLateClockIn) {
+            var dayDate = String((res && res.date) || '').trim();
+            var dayWd = String((res && res.weekday) || '').trim();
+            var staffNm = String((res && res.staffName) || '').trim();
+            openBackfillApplyModal(
+              { yearMonth: dayDate.slice(0, 7) },
+              { date: dayDate, weekday: dayWd, inDisplay: '', outDisplay: '' },
+              '上班',
+              {
+                defaultReason: '忘記打卡',
+                timeSubHint: '必填，請填寫實際到班時間（不能晚於現在）',
+                onCancel: function () {
+                  state.entryMode = 'app';
+                  enterP1();
+                },
+                onSuccess: function (submittedTime) {
+                  renderBackfillSubmitted({
+                    date: dayDate,
+                    weekday: dayWd,
+                    time: submittedTime,
+                    staffName: staffNm,
+                    entryMode: savedEntryMode
+                  });
+                }
+              }
+            );
+            return;
+          }
+          state.entryMode = 'app';
           enterP1();
         }
       },
       {
-        label: '還是要打卡',
+        label: secondaryLabel,
         style: 'sec',
         onClick: function () {
           if (decided) return;
@@ -2443,10 +2590,7 @@
     var infoDiv = el('div', { style: 'font-size:13px' }, [document.createTextNode(distLine)]);
 
     if (state.entryMode === 'app') {
-      if (!hasEarlyBox) {
-        infoDiv.appendChild(el('br'));
-        infoDiv.appendChild(document.createTextNode('3 秒後回到首頁'));
-      }
+      // SPEC v1.65（使用者 2026-12-31 決定）：在 App 裡掃打完卡一律停留，不自動 3 秒跳回首頁，按「完成」才回
       elScreen.appendChild(infoDiv);
       elScreen.appendChild(
         el('button', {
@@ -2457,9 +2601,6 @@
           onClick: enterP1
         })
       );
-      if (!isManualMode() && !hasEarlyBox) {
-        state.autoReturnTimer = window.setTimeout(enterP1, 3000);
-      }
     } else {
       // 方式一（內建相機開 /s）：停留在結果畫面，底部提供「再掃一次」與「我的打卡卡片」（SPEC §6.1、§6.5；v1.62 拿掉 P2 漏打卡提醒條）
       elScreen.appendChild(infoDiv);

@@ -845,6 +845,29 @@ body.theme-warn { background: var(--warn-bg); }
   margin-bottom: 14px;
 }
 
+.bf-time-sub {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin: -8px 0 14px;
+}
+
+.screen.ok .ok-note-card {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 246, 223, 0.12);
+  border: 1px solid rgba(255, 246, 223, 0.28);
+  text-align: left;
+  color: #FFF6DF;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.screen.ok .ok-note-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
 .bf-opt {
   display: flex;
   align-items: center;
