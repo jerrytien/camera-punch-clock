@@ -1244,6 +1244,46 @@
     appendCopyright();
   }
 
+  // ===== 畫面：這次沒有打卡（靜態頁，不開相機；SPEC v1.65） =====
+  function renderPunchSkipped() {
+    clearTimersAndCamera();
+    state.currentScreen = 'PUNCH_SKIPPED';
+    setTheme('');
+    elScreen.textContent = '';
+    appendBrand();
+
+    elScreen.appendChild(el('div', { className: 'status-icon skip', text: '✓' }));
+    elScreen.appendChild(el('div', { className: 'title-lg', text: '這次沒有打卡' }));
+    elScreen.appendChild(
+      el('div', {
+        className: 'sub',
+        style: 'margin-top:8px',
+        text: '不會留下任何打卡紀錄，可以直接關閉網頁。'
+      })
+    );
+    elScreen.appendChild(el('div', { className: 'spacer' }));
+    elScreen.appendChild(
+      el('div', { className: 'btn-row' }, [
+        el('button', {
+          className: 'btn sec',
+          type: 'button',
+          text: '我的打卡卡片',
+          onClick: function () { openMyCard(); }
+        }),
+        el('button', {
+          className: 'btn pri',
+          type: 'button',
+          text: '再掃一次',
+          onClick: function () {
+            state.entryMode = 'app';
+            enterP1();
+          }
+        })
+      ])
+    );
+    appendCopyright();
+  }
+
   function openBackfillPendingModal(card, dayObj, kind, req) {
     if (isManualMode()) return;
     var existing = document.getElementById('bf-modal-backdrop');
@@ -2383,8 +2423,8 @@
           shiftStart +
           '）晚了 ' +
           formatDurationMinutes(lateMin) +
-          '。\n請問你是早上忘了打卡，還是剛到班？';
-        primaryLabel = '早上忘了打，申請補登';
+          '。\n請問你是上班時忘了打卡，還是剛到班？';
+        primaryLabel = '忘了打上班卡，申請補登';
         secondaryLabel = '我剛到班，現在打卡';
       }
     } else if (confirmType === 'pendingClockInBackfill') {
@@ -2423,8 +2463,7 @@
                 defaultReason: '忘記打卡',
                 timeSubHint: '必填，請填寫實際到班時間（不能晚於現在）',
                 onCancel: function () {
-                  state.entryMode = 'app';
-                  enterP1();
+                  renderPunchSkipped();
                 },
                 onSuccess: function (submittedTime) {
                   renderBackfillSubmitted({
@@ -2439,8 +2478,7 @@
             );
             return;
           }
-          state.entryMode = 'app';
-          enterP1();
+          renderPunchSkipped();
         }
       },
       {

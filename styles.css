@@ -154,6 +154,7 @@ body.theme-warn { background: var(--warn-bg); }
 .status-icon.ok { background: var(--ok); }
 .status-icon.bad { background: var(--bad); }
 .status-icon.warn { background: var(--warn); }
+.status-icon.skip { background: #E4ECE8; color: var(--ink); }
 
 .btn {
   display: block;

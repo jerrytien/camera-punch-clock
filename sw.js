@@ -1,4 +1,4 @@
-const CACHE_NAME = 'punch-clock-20261231-131728';
+const CACHE_NAME = 'punch-clock-20261231-133723';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   if (url.search) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(new Request(req, { cache: 'no-cache' }))
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
